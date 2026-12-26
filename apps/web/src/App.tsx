@@ -2,13 +2,12 @@ import { BrowserRouter, Route, Routes, useParams, useSearchParams } from "react-
 import { Footer } from "./components/Footer";
 import { ApiHealth } from "./components/ApiHealth";
 import { Navbar } from "./components/Navbar";
-import { RESERVED_REFERRAL_CODES } from "./content/landing";
 import { LandingPage } from "./site-pages/Landing";
 import { LoginPage, NotFoundPage, SignupPage } from "./site-pages/AccountPages";
 
 function ReferralRoute() {
   const { code = "" } = useParams();
-  const validCode = /^[a-z0-9]{7}$/.test(code) && !RESERVED_REFERRAL_CODES.has(code);
+  const validCode = /^(?=.*\d)[a-z0-9]{7}$/.test(code);
   return validCode ? <SignupPage referralCode={code} /> : <NotFoundPage />;
 }
 

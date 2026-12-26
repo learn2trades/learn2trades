@@ -5,6 +5,7 @@ module.exports = {
     "^.+\\.[tj]s$": ["@swc/jest"],
   },
   moduleNameMapper: {
+    "^(\\.{1,2}/.*)\\.js$": "$1",
     "^@learn2trades/shared$": "<rootDir>/packages/shared/src/index.ts",
   },
   clearMocks: true,

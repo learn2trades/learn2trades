@@ -1,7 +1,6 @@
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import logo from "../assets/logo.svg";
 import { landingContent } from "../content/landing";
 import { useScrolled } from "../hooks/useScrolled";
 import { ActionLink } from "./ui/button";
@@ -20,7 +19,7 @@ export function Navbar() {
           aria-label={`${landingContent.brand} home`}
           onClick={closeMenu}
         >
-          <img src={logo} width="42" height="42" alt="" />
+          <img src="/logo.svg" width="42" height="42" alt="" />
           <span>{landingContent.brand}</span>
         </Link>
         <button

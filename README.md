@@ -27,6 +27,16 @@ The API validates these required variables at startup and identifies missing or
 invalid variable names without printing secret values. The health endpoint does not
 open a database connection.
 
+Referral registration is available at `POST /api/auth/register`; first validate the
+referral link with `GET /api/auth/referrals/:code`. The signup page appears only for an
+active sponsor. Configure accepted e-mail domains with the comma-separated
+`REGISTRATION_ALLOWED_EMAIL_DOMAINS` setting (defaults to Gmail, Yahoo, Hotmail and
+Outlook). Development and test runs use a fake mailer; production sends the User ID
+through SMTP. The in-process limits are 30 referral lookups per minute and 5 registration
+submissions per 15 minutes per client address. Validate the integration against the configured test database with
+`npm run test:mariadb-registration -w @learn2trades/api`. The test runner refuses to
+write unless the database is the local `learn2trades_test` on port 3307.
+
 ### Local database
 
 Use an empty MariaDB 12.3 development/test database (not production). On Windows,

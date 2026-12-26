@@ -4,7 +4,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "dev": "nest start --watch",
+    "dev": "npm run prisma:generate && nest start --watch",
     "build": "npm run prisma:generate && nest build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "start": "node dist/main.js",
@@ -13,7 +13,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:seed": "prisma db seed",
     "prisma:seed:typecheck": "tsc -p tsconfig.seed.json --noEmit",
-    "test:mariadb-concurrency": "node -r dotenv/config ../../node_modules/jest/bin/jest.js --config ../../jest.config.cjs --runInBand --runTestsByPath src/lib/transaction.integration.spec.ts"
+    "test:mariadb-concurrency": "node -r dotenv/config ../../node_modules/jest/bin/jest.js --config ../../jest.config.cjs --runInBand --runTestsByPath src/lib/transaction.integration.spec.ts",
+    "test:mariadb-registration": "node scripts/test-registration-mariadb.cjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

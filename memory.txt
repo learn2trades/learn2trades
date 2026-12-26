@@ -656,3 +656,495 @@
 
 - No workflow build fixes remain pending.
 - The npm audit findings were outside this workflow task and were not changed.
+
+## 2026-12-25 — Part 3 referral registration
+
+### Prompt provided
+
+> Part 3. Referral links and registration
+>
+> Read `.github/copilot-instructions.md` and `memory.txt`. Build referral-only
+> registration in the API and UI. Referral codes must be seven lowercase letters or
+> digits with at least one digit, securely random and unique. User IDs must be `LT`
+> plus seven random digits from `0000001` through `9999999`, unique, with
+> `LT0000001` reserved; retry on collisions.
+>
+> Only active member referrals can open signup and show the sponsor name. Otherwise
+> show an error and no form. Require full name; Indian mobile (10 digits starting
+> 6–9, +91 default); e-mail from the Gmail, Yahoo, Hotmail or Outlook domain list
+> (configurable); password of at least eight characters; matching confirmation; and
+> terms consent. In one transaction create the inactive user, IDs, sponsor relation
+> and consent record. Show and e-mail the User ID. Re-registration with the same
+> e-mail, mobile or person, including under their own link, must remain possible.
+> Rate-limit registration endpoints and automate validation, inactive-sponsor,
+> double-submit, collision retry, repeat-registration and rate-limit tests.
+>
+> Target MariaDB 12.3, work on `main`, do not commit or push, and use a test database.
+> SMTP is not configured: use a mailer interface with fake mailers in development and
+> tests, and record real Hostinger SMTP testing as pending. Update this task in
+> `memory.txt`.
+
+### What was built/changed
+
+- Added shared registration validation for referral-code format; required/trimmed
+  full name; 10-digit Indian mobile; e-mail syntax and configurable domain allowlist;
+  minimum password length and matching confirmation; and required consent.
+- Implemented secure random user IDs and referral codes, active-sponsor verification,
+  collision retries, Argon2id password hashing, and a single retried MariaDB
+  transaction that creates the inactive member, sponsor link and consent record.
+- Added referral lookup and registration endpoints, with per-client in-process rate
+  limits; retained the existing `/auth` path while exposing `/api/auth` for the
+  configured web API base.
+- Built referral-aware signup UI that reveals the form only after active sponsor
+  validation, displays the sponsor name, validates fields, guards against rapid
+  duplicate submits, and shows the new User ID plus e-mail delivery state.
+- Added an injectable registration mailer interface. Development/test use a fake
+  mailer; production uses the existing SMTP sender, and an e-mail failure is surfaced
+  while still showing the committed User ID.
+- Added the configurable `REGISTRATION_ALLOWED_EMAIL_DOMAINS` setting and documented
+  the endpoint and test-database procedure.
+
+### Files changed
+
+- `README.md`
+- `memory.txt`
+- `jest.config.cjs`
+- `packages/shared/src/index.ts`
+- `packages/shared/src/registration.spec.ts`
+- `apps/api/.env.example`
+- `apps/api/package.json`
+- `apps/api/scripts/test-registration-mariadb.cjs`
+- `apps/api/src/config/environment.ts`
+- `apps/api/src/config/environment.spec.ts`
+- `apps/api/src/main.ts`
+- `apps/api/src/middleware/rate-limit.ts`
+- `apps/api/src/middleware/rate-limit.spec.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/services/registration.ts`
+- `apps/api/src/services/registration.spec.ts`
+- `apps/api/src/services/registration.integration.spec.ts`
+- `apps/api/src/services/registration-mailer.ts`
+- `apps/api/src/services/registration-mailer.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/styles/index.css`
+
+### Tests carried out and results
+
+- Shared and API unit suite (`npm test -- --runInBand`): PASS — 48 tests passed;
+  the two opt-in MariaDB integration suites are skipped in the normal unit run.
+- Registration integration (`npm run test:mariadb-registration -w @learn2trades/api`):
+  PASS — one end-to-end test against local MariaDB 12.3.4, database
+  `learn2trades_test`, port 3307, with `innodb_snapshot_isolation` enabled. It covers
+  active, unknown and inactive referrals; inactive-user/consent creation; repeat use
+  of the same e-mail/mobile and active sponsor's own link; user-ID and referral-code
+  collision retries; and rate limits on lookup and registration. Test-created rows
+  were removed by the test cleanup.
+- Shared validation tests: PASS — required/malformed values, mobile boundaries,
+  password length/mismatch, consent, each default e-mail domain, blocked domain and a
+  custom configured domain.
+- Browser check on the active test sponsor link: PASS — sponsor name and signup form
+  shown. Unknown referral: PASS — error shown without a form. Two immediate submits
+  were intercepted with a fake success response and produced exactly one POST.
+- API health smoke check: PASS.
+- `npm run lint`: PASS.
+- `npm run typecheck`: PASS for shared, API and web.
+- `npm run build`: PASS for shared, API and web.
+- `git diff --check`: PASS.
+- No production database, real SMTP credentials, commit or push was used.
+
+### Decisions
+
+- Stored valid mobiles with the `+91` prefix; the UI presents the prefix separately
+  and submits the 10-digit national number.
+- Used an internal consent identifier/version (`terms_and_privacy`,
+  `registration-v1`) because the prompt did not provide published legal text or a
+  legal document version.
+- Set endpoint limits to 30 referral lookups per minute and 5 registration submissions
+  per 15 minutes per client address. Limits are process-local and do not use Redis or
+  a long-running worker.
+- E-mail delivery happens only after the transaction commits. A delivery failure
+  returns the User ID and an explicit failed status so the account is not silently
+  duplicated by retrying registration.
+
+### Pending
+
+- Real Hostinger SMTP configuration and delivery test remain pending.
+- Confirm the published Terms and Privacy Policy text/version before using the stored
+  consent version in production.
+- Rate limits are in-memory per process and reset on restart; confirm whether the
+  hosting deployment needs shared limits if multiple API instances are introduced.
+- No other Part 3 implementation or database checks remain pending.
+
+## 2026-12-25 — Regenerate Prisma Client before API development
+
+### Prompt provided
+
+> The API watch terminal reports TypeScript errors that `Prisma.InputJsonObject` is
+> missing in `apps/api/src/routes/jobs.ts` and `UserStatus` is missing from
+> `@prisma/client` in `apps/api/src/services/registration.ts`.
+
+### What was built/changed
+
+- Regenerated Prisma Client from the current `apps/api/prisma/schema.prisma`.
+- Updated the API development command to regenerate Prisma Client before starting the
+  Nest watch process, preventing stale generated types from causing these errors on
+  later starts.
+
+### Files changed
+
+- `apps/api/package.json`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run prisma:generate -w @learn2trades/api`: PASS; Prisma Client 6.19.3 generated
+  from the current schema.
+- `npm run typecheck -w @learn2trades/api`: PASS; both reported missing-type errors
+  cleared.
+- `npm run lint`: PASS.
+- API health endpoint: PASS at `http://localhost:4000/api/health`; API port 4000 is
+  listening. Web app returned HTTP 200 on port 3000.
+- `git diff --check`: PASS; Git reported only normal line-ending notices.
+
+### Decisions
+
+- The errors came from stale generated Prisma Client declarations, not missing schema
+  enum/type definitions. Regeneration fixed them without changes to the job route or
+  registration service.
+- Kept the API watcher command responsible for generating its client before compiling.
+
+### Pending
+
+- No fix or verification remains pending.
+
+## 2026-12-25 — Diagnosing unavailable signup referral
+
+### Prompt provided
+
+> The registration form is not available at `http://localhost:3000/8vdktbi`.
+
+### What was built/changed
+
+- Checked the API and local `learn2trades_test` database without changing user records.
+- Confirmed `8vdktbi` exists but belongs to an `INACTIVE` member; the referral lookup
+  correctly returns HTTP 404, so the signup form remains hidden as specified.
+- Verified the seeded active sponsor referral returns HTTP 200 and opened its signup
+  page in the shared browser.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Local API health check: PASS.
+- Referral `8vdktbi`: PASS for expected rejection (inactive sponsor; HTTP 404).
+- Active seeded referral `poa2278`: PASS (HTTP 200); browser displayed sponsor name
+  and signup form.
+- No database writes or application code changes were made.
+
+### Decisions
+
+- Did not activate the inactive member or bypass referral-status validation; only
+  active member codes may show the form.
+
+### Pending
+
+- Use an active member's referral link for signup. No code change is pending.
+
+## 2026-12-25 — Sync HTML theme colors to web pages
+
+### Prompt provided
+
+> In `html/assets/css`, I changed the color theme in two CSS files for the body
+> background of `index.html`. Apply the same theme to the landing, signup and login
+> pages.
+
+### What was built/changed
+
+- Compared the HTML theme tokens with the web app tokens. The base background was
+  already `#050505` in both; the HTML primary colors were `#4800ff` and `#642cff`.
+- Updated the web app's shared primary color tokens so the landing, signup and login
+  pages use the same theme.
+
+### Files changed
+
+- `apps/web/src/styles/tokens.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Browser computed-style check on `/`, `/poa2278` and `/login`: PASS — all three
+  report body background `rgb(5, 5, 5)`, primary `#4800ff` and primary-dark `#642cff`.
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- `git diff --check`: PASS; only normal line-ending notices appeared.
+
+### Decisions
+
+- Reused the shared web theme tokens rather than adding route-specific CSS; all three
+  pages inherit the same body and accent colors.
+- Left the body background value unchanged because it already matched the HTML source.
+
+### Pending
+
+- No theme changes remain pending.
+
+## 2026-12-25 — Fix broken site logos
+
+### Prompt provided
+
+> Fix the broken logo shown in the header and footer.
+
+### What was built/changed
+
+- Replaced the SVG module-object values used as image URLs with the public asset URL
+  `/logo.svg` in the shared header and footer.
+- Updated both copies of the logo asset to use the current theme's `#4800FF` accent.
+
+### Files changed
+
+- `apps/web/src/components/Navbar.tsx`
+- `apps/web/src/components/Footer.tsx`
+- `apps/web/public/logo.svg`
+- `apps/web/src/assets/logo.svg`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Browser verification on `/`, `/signup` and `/login`: PASS; both header and footer
+  logo images loaded with nonzero natural width on every page.
+- `http://localhost:3000/logo.svg`: PASS; returned HTTP 200 with SVG content.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Used the existing public logo asset by its root-relative URL, as supported by
+  Next.js, rather than passing the SVG import object directly into an HTML `img`.
+- Kept both existing SVG copies' brand color in sync with the web theme.
+
+### Pending
+
+- No logo changes remain pending.
+
+## 2026-12-25 — Replace landing affiliate panel with logo
+
+### Prompt provided
+
+> In the landing page, remove the marked affiliate panel area and place `logo.png`
+> there with 100% width and height.
+
+### What was built/changed
+
+- Replaced the right-side referral bonus cards and disclaimer with the supplied
+  `logo.png`.
+- Sized the image to fill the existing panel area and kept its mobile layout
+  responsive.
+
+### Files changed
+
+- `apps/web/src/components/Affiliate.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Browser check on desktop and mobile layouts: PASS; the image loaded and filled its
+  container at both sizes.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Used the existing `apps/web/src/assets/logo.png` as a static Next.js image import.
+- Removed only the contents of the marked right-side panel; kept the affiliate
+  heading and eligibility information on the left.
+
+### Pending
+
+- No implementation or verification remains pending.
+
+## 2026-12-25 — Replace footer navigation area with PNG logo
+
+### Prompt provided
+
+> In the footer, remove the marked navigation area and place `logo.png` with 100%
+> width and height.
+
+### What was built/changed
+
+- Replaced the footer Explore and Information navigation columns with the PNG logo.
+- Made the image fill its container while preserving its 3:2 proportions on desktop
+  and mobile.
+
+### Files changed
+
+- `apps/web/src/components/Footer.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Browser checks on desktop and mobile: PASS; the image loaded and filled its
+  container at both sizes without distortion.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Kept the existing footer brand block and disclaimer; replaced only the marked
+  navigation columns.
+- Used a 3:2 image container matching the PNG's aspect ratio so it can fill the area
+  without stretching.
+
+### Pending
+
+- No implementation or verification remains pending.
+
+## 2026-12-25 — Restore SVG logos in header and footer
+
+### Prompt provided
+
+> The PNG wordmark does not look good; change the header and footer back to `logo.svg`.
+
+### What was built/changed
+
+- Restored the public SVG logo in both header and footer and restored the adjacent brand
+  text.
+- Returned the icon to its original 42x42 rendered size.
+
+### Files changed
+
+- `apps/web/src/components/Navbar.tsx`
+- `apps/web/src/components/Footer.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Browser check: PASS; both `/logo.svg` images loaded and rendered at 42x42.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Used the public `/logo.svg` URL directly instead of passing an imported SVG module
+  object to an HTML image.
+- Kept the PNG wordmark in the affiliate panel; this change only restores the header
+  and footer icons.
+
+### Pending
+
+- No implementation or verification remains pending.
+
+## 2026-12-25 — Use PNG wordmark in header and footer
+
+### Prompt provided
+
+> Replace the header and footer `logo.svg` with `logo.png`, sized appropriately.
+
+### What was built/changed
+
+- Replaced the header and footer SVG references with the supplied PNG wordmark.
+- Removed duplicate adjacent brand text and sized the logo to 112px wide with
+  automatic height to preserve the image's aspect ratio.
+
+### Files changed
+
+- `apps/web/src/components/Navbar.tsx`
+- `apps/web/src/components/Footer.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Browser check: PASS; header and footer images loaded at 112x74px.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Used the existing static PNG import with Next.js `Image`.
+- Preserved the PNG's intrinsic proportions with `height: auto` instead of forcing
+  it into the former square SVG dimensions.
+
+### Pending
+
+- No implementation or verification remains pending.
+
+## 2026-12-25 — Preserve logo proportions in affiliate panel
+
+### Prompt provided
+
+> The landing-page logo looks stretched. Keep it at 100% width and height without
+> distorting its proportions.
+
+### What was built/changed
+
+- Kept the image sized to the full affiliate panel and changed its fitting mode to
+  contain the logo's original aspect ratio.
+
+### Files changed
+
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Browser check: PASS; the image loaded, its element matched the container dimensions,
+  and `object-fit: contain` preserved the logo proportions.
+- `npm run lint`: PASS.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Used `object-fit: contain` so the full-size image element preserves the original
+  logo proportions instead of stretching it to match the panel's aspect ratio.
+
+### Pending
+
+- No implementation or verification remains pending.
+
+## 2026-12-25 — Apply purple gradient page background
+
+### Prompt provided
+
+> Change the body background to a top-to-bottom gradient using `#5f3e9d`, `#40296a`,
+> `#5b3a9c`, `#3d2769`, and `#1f1435` on the landing, signup, and login pages.
+
+### What was built/changed
+
+- Added the requested five-stop vertical gradient as a shared page background.
+- Applied it to the document root and body so the landing, signup, and login routes
+  share the same background.
+
+### Files changed
+
+- `apps/web/src/styles/tokens.css`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Browser computed-style checks on `/`, `/signup`, and `/login`: PASS; each reports the
+  requested top-to-bottom gradient, and the account page wrapper is transparent.
+- Login page visual check: PASS.
+- `npm run lint`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Added a dedicated page-gradient token rather than changing `--bg-base`, which is
+  still used for dark form-control surfaces.
+
+### Pending
+
+- No implementation or verification remains pending.

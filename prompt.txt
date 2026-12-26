@@ -90,6 +90,9 @@ Using the local MariaDB 12.3 test database `learn2trades_test` from `apps/api/.e
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+
+
 Part 3. Referral links and registration
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -107,7 +110,12 @@ TESTING (before you finish)
 Automate: valid, unknown and inactive referral codes; every field rule including allowed and blocked e-mail domains; missing consent; password mismatch; double submit; ID and code collision retry; repeat registration with the same e-mail and mobile; rate limiting.
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
+The project now uses MariaDB 12.3, and Part 2 is complete and merged. Work directly on the main branch. SMTP is not configured yet: put e-mail behind a mailer interface, use a fake mailer in development and tests, and list real Hostinger SMTP testing as pending in memory.txt. Use a test database for automated tests. Keep the GitHub build workflow passing. Do not commit or push; I will do that after reviewing.
+
 update this task build or changes in "memory.txt" file in the project folder
+
+
+
 Part 4. Login and password recovery
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -124,6 +132,8 @@ Test member and admin login, wrong password, rate limit, eye button, remember me
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+
 Part 5. Packages and content management
 Read .github/copilot-instructions.md and memory.txt.
 

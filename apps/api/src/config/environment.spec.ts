@@ -12,6 +12,7 @@ describe("validateEnvironment", () => {
       NODE_ENV: "development",
       PORT: 4000,
       FRONTEND_URL: "http://localhost:3000",
+      REGISTRATION_ALLOWED_EMAIL_DOMAINS: "gmail.com,yahoo.com,hotmail.com,outlook.com",
     });
   });
 
@@ -38,5 +39,14 @@ describe("validateEnvironment", () => {
 
     expect(errorMessage).toContain("PORT");
     expect(errorMessage).not.toContain("private-value");
+  });
+
+  it("rejects invalid registration e-mail-domain configuration", () => {
+    expect(() =>
+      validateEnvironment({
+        ...validEnvironment,
+        REGISTRATION_ALLOWED_EMAIL_DOMAINS: "gmail.com,invalid domain",
+      }),
+    ).toThrow("REGISTRATION_ALLOWED_EMAIL_DOMAINS");
   });
 });

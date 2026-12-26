@@ -8,7 +8,7 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  background: var(--bg-base);
+  background: var(--gradient-page);
   color: var(--text-body);
   font-size: 16px;
   scroll-behavior: smooth;
@@ -21,7 +21,7 @@
 body {
   min-width: 320px;
   margin: 0;
-  background: var(--bg-base);
+  background: var(--gradient-page);
   color: var(--text-body);
   line-height: 1.65;
 }
@@ -969,9 +969,7 @@ section[id] {
   border-radius: var(--radius-card);
   background: rgba(13, 1, 27, 0.22);
 }
-.eligibility-note h3,
-.bonus-card h3,
-.team-card h3 {
+.eligibility-note h3 {
   color: #fff;
   font-size: 1rem;
   font-weight: 600;
@@ -982,63 +980,13 @@ section[id] {
   font-size: 0.875rem;
 }
 .affiliate-details {
-  display: grid;
-  align-content: start;
-  gap: 15px;
+  min-width: 0;
 }
-.bonus-card,
-.team-card {
-  padding: 21px;
-  border: 1px solid rgba(255, 255, 255, 0.13);
-  border-radius: var(--radius-card);
-  background: rgba(13, 1, 27, 0.42);
-}
-.bonus-list,
-.team-list {
-  margin-top: 12px;
-}
-.bonus-list li,
-.team-list li {
-  min-height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.09);
-  color: #e4dff0;
-  font-size: 0.875rem;
-}
-.bonus-list strong {
-  color: #fff;
-  font-size: 0.9rem;
-  white-space: nowrap;
-}
-.team-card__heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 6px;
-}
-.team-card__heading > span {
-  color: #d0c8e2;
-  font-size: 0.875rem;
-}
-.team-list li > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-.team-list li > span:first-child svg {
-  color: #74dfb4;
-}
-.team-list li > span:last-child {
-  color: #d4c3ff;
-}
-.affiliate-disclaimer {
-  color: #d0c8e2;
-  font-size: 0.875rem;
-  line-height: 1.5;
+.affiliate-logo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 /* FAQ, CTA and footer */
@@ -1156,9 +1104,17 @@ section[id] {
 }
 .footer-main {
   display: grid;
-  grid-template-columns: 1.5fr 0.7fr 0.7fr;
+  grid-template-columns: 1.5fr 1.4fr;
   gap: 45px;
   padding-bottom: 38px;
+}
+.footer-logo {
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 3 / 2;
+}
+.footer-logo__image {
+  object-fit: contain;
 }
 .footer-brand > p {
   max-width: 330px;
@@ -1189,27 +1145,6 @@ section[id] {
   background: rgba(123, 72, 255, 0.12);
   color: #fff;
 }
-.footer-nav {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-.footer-nav h2 {
-  margin-bottom: 7px;
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
-}
-.footer-nav a {
-  min-height: 32px;
-  display: inline-flex;
-  align-items: center;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  transition: color var(--transition-ui);
-}
-.footer-nav a:hover,
 .footer-bottom a:hover {
   color: var(--accent-light);
 }
@@ -1234,7 +1169,6 @@ section[id] {
   transition: color var(--transition-ui);
 }
 
-/* Account route placeholders */
 .account-page {
   min-height: 62vh;
   display: grid;
@@ -1257,6 +1191,51 @@ section[id] {
   margin-top: 14px;
   margin-bottom: 24px;
   color: var(--text-body);
+}
+.signup-card {
+  width: min(100%, 620px);
+}
+.signup-sponsor {
+  color: var(--text-body);
+}
+.signup-form {
+  display: grid;
+  gap: 18px;
+}
+.signup-mobile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-body);
+}
+.signup-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: var(--text-body);
+}
+.signup-consent input {
+  margin-top: 5px;
+  accent-color: var(--accent);
+}
+.signup-error {
+  color: var(--error);
+}
+.signup-submit,
+.signup-home {
+  justify-self: start;
+}
+.signup-success {
+  display: grid;
+  gap: 10px;
+  margin-block: 20px;
+  color: var(--text-body);
+}
+.signup-success strong {
+  color: var(--text-heading);
+  font-size: 1.5rem;
+  letter-spacing: 0.06em;
 }
 
 @keyframes pulse {
@@ -1425,6 +1404,9 @@ section[id] {
     grid-template-columns: 1fr;
     padding: 26px 20px;
   }
+  .affiliate-details {
+    aspect-ratio: 3 / 2;
+  }
   .final-cta {
     align-items: flex-start;
     flex-direction: column;
@@ -1433,8 +1415,8 @@ section[id] {
     width: 100%;
   }
   .footer-main {
-    grid-template-columns: 1fr 1fr;
-    gap: 30px 20px;
+    grid-template-columns: 1fr;
+    gap: 30px;
   }
   .footer-brand {
     grid-column: 1 / -1;
@@ -1504,8 +1486,8 @@ section[id] {
     min-height: 360px;
   }
   .footer-main {
-    grid-template-columns: 1fr 1fr;
-    gap: 26px 14px;
+    grid-template-columns: 1fr;
+    gap: 26px;
   }
   .footer-bottom {
     align-items: flex-start;

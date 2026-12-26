@@ -37,6 +37,7 @@ async function bootstrap() {
   app.use(cookieParser());
 
   server.use("/health", healthRouter);
+  server.use("/api/auth", authRouter);
   server.use("/auth", authRouter);
   server.use("/jobs", jobsRouter);
   server.use("/ebooks", ebooksRouter);

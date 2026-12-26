@@ -1,5 +1,7 @@
-import { ArrowRight, Check, Link2, UserRoundPlus, WalletCards } from "lucide-react";
-import { landingContent, SHOW_BONUS_AMOUNTS } from "../content/landing";
+import Image from "next/image";
+import { Link2, UserRoundPlus, WalletCards } from "lucide-react";
+import logo from "../assets/logo.png";
+import { landingContent } from "../content/landing";
 import { Reveal } from "./ui/Section";
 
 const flowIcons = [UserRoundPlus, Link2, WalletCards];
@@ -36,42 +38,13 @@ export function Affiliate() {
           </div>
         </div>
         <div className="affiliate-details">
-          <div className="bonus-card">
-            <h3>{affiliate.referralTitle}</h3>
-            <ul className="bonus-list">
-              {affiliate.bonuses.map((amount, index) => (
-                <li key={affiliate.bonusNames[index]}>
-                  <span>{affiliate.bonusNames[index]}</span>
-                  {SHOW_BONUS_AMOUNTS && (
-                    <strong>
-                      {landingContent.packages.currencyPrefix} {amount.toLocaleString("en-IN")}
-                    </strong>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-          <div className="team-card">
-            <div className="team-card__heading">
-              <h3>{affiliate.teamTitle}</h3>
-              <span>{affiliate.teamNote}</span>
-            </div>
-            <ul className="team-list">
-              {affiliate.teamBonuses.map((team) => (
-                <li key={team.tier}>
-                  <span>
-                    <Check size={15} aria-hidden="true" />
-                    {team.tier}
-                  </span>
-                  <span>
-                    {team.unlocks}
-                    <ArrowRight size={14} aria-hidden="true" />
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className="affiliate-disclaimer">{affiliate.disclaimer}</p>
+          <Image
+            src={logo}
+            alt="Learn 2 Trades logo"
+            fill
+            sizes="(max-width: 767px) 100vw, 50vw"
+            className="affiliate-logo"
+          />
         </div>
       </Reveal>
     </section>

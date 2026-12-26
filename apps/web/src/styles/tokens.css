@@ -33,6 +33,14 @@
 :root {
   color-scheme: dark;
   --bg-base: #050505;
+  --gradient-page: linear-gradient(
+    180deg,
+    
+    #5b3a9c 0%,
+    #40296a 20%,
+    #3d2769 50%,
+    #1f1435 100%
+  );
   --surface: #1c1c1c;
   --surface-alt: #120d1f;
   --deep-purple: #2d2050;
@@ -40,8 +48,8 @@
   --border: #3b3b3b;
   --border-purple: #2d2050;
   --border-slate: #1e293b;
-  --primary: #7b48ff;
-  --primary-dark: #6136d4;
+  --primary: #4800ff;
+  --primary-dark: #642cff;
   --primary-focus: #743ffe;
   --accent-light: #b092ff;
   --accent-soft: #9f79ff;
