@@ -73,6 +73,7 @@ model Admin {
   email              String?    @db.VarChar(254)
   passwordHash       String     @map("password_hash") @db.VarChar(255)
   totpSecret         String?    @map("totp_secret") @db.VarChar(255)
+  totpLastCounter    Int?       @map("totp_last_counter") @db.UnsignedInt
   mustChangePassword Boolean    @default(false) @map("must_change_password")
   createdAt          DateTime   @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.DateTime(3)

@@ -1226,6 +1226,51 @@ section[id] {
 .signup-home {
   justify-self: start;
 }
+.login-card {
+  width: min(100%, 520px);
+}
+.placeholder-card {
+  display: grid;
+  gap: 18px;
+}
+.placeholder-login-id {
+  color: var(--text-body);
+  margin: 0;
+}
+.login-form {
+  margin-top: 8px;
+}
+.password-control {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.password-control .form-control {
+  padding-right: 72px;
+}
+.password-eye {
+  position: absolute;
+  right: 10px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-light);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.text-button {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--accent-light);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.login-help {
+  margin: 0;
+  color: var(--text-body);
+  overflow-wrap: anywhere;
+}
 .signup-success {
   display: grid;
   gap: 10px;

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createRegistrationSchema } from "@learn2trades/shared";
 import { FormField } from "../components/ui/FormField";
 import { landingContent } from "../content/landing";
@@ -19,13 +19,529 @@ function PageShell({ eyebrow, title, detail }: { eyebrow: string; title: string;
   );
 }
 
-export function LoginPage() {
+type SessionResult = {
+  role: "member" | "admin";
+  loginId: string;
+};
+
+function apiBase() {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+  return apiUrl.replace(/\/$/, "");
+}
+
+async function fetchCsrf() {
+  const response = await fetch(`${apiBase()}/auth/csrf`, { credentials: "include" });
+  const result: unknown = await response.json();
+  if (
+    !response.ok ||
+    typeof result !== "object" ||
+    result === null ||
+    !("csrfToken" in result) ||
+    typeof result.csrfToken !== "string"
+  ) {
+    throw new Error("Unable to prepare a secure request.");
+  }
+  return result.csrfToken;
+}
+
+async function fetchSession(): Promise<SessionResult | null> {
+  const meResponse = await fetch(`${apiBase()}/auth/me`, { credentials: "include" });
+  if (meResponse.ok) {
+    const result: unknown = await meResponse.json();
+    if (
+      typeof result === "object" &&
+      result !== null &&
+      "role" in result &&
+      "loginId" in result &&
+      (result.role === "member" || result.role === "admin") &&
+      typeof result.loginId === "string"
+    ) {
+      return { role: result.role, loginId: result.loginId };
+    }
+  }
+
+  const csrfToken = await fetchCsrf();
+  const refreshResponse = await fetch(`${apiBase()}/auth/refresh`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "X-CSRF-Token": csrfToken },
+  });
+  if (!refreshResponse.ok) {
+    return null;
+  }
+  const refreshedMe = await fetch(`${apiBase()}/auth/me`, { credentials: "include" });
+  if (!refreshedMe.ok) {
+    return null;
+  }
+  const result: unknown = await refreshedMe.json();
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "role" in result &&
+    "loginId" in result &&
+    (result.role === "member" || result.role === "admin") &&
+    typeof result.loginId === "string"
+  ) {
+    return { role: result.role, loginId: result.loginId };
+  }
+  return null;
+}
+
+function PlaceholderPage({ requiredRole }: { requiredRole: "member" | "admin" }) {
+  const navigate = useNavigate();
+  const [session, setSession] = useState<SessionResult | null>(null);
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    void fetchSession()
+      .then((result) => {
+        if (!active) return;
+        if (!result) {
+          navigate("/login", { replace: true });
+          return;
+        }
+        if (result.role !== requiredRole) {
+          navigate(result.role === "member" ? "/dashboard" : "/admin", { replace: true });
+          return;
+        }
+        setSession(result);
+      })
+      .finally(() => {
+        if (active) setChecking(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [navigate, requiredRole]);
+
+  async function logout() {
+    try {
+      const csrfToken = await fetchCsrf();
+      await fetch(`${apiBase()}/auth/logout`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-CSRF-Token": csrfToken },
+      });
+    } finally {
+      navigate("/login", { replace: true });
+    }
+  }
+
+  if (checking) {
+    return (
+      <main className="account-page section-shell">
+        <section className="account-card" role="status">
+          <p>Checking session…</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (!session) return null;
   return (
-    <PageShell
-      eyebrow={landingContent.loginLabel}
-      title={landingContent.accountPages.loginTitle}
-      detail={landingContent.accountPages.loginDescription}
-    />
+    <main className="account-page section-shell">
+      <section className="account-card placeholder-card">
+        <p className="eyebrow">Welcome</p>
+        <h1>Welcome</h1>
+        <p className="placeholder-login-id">Login ID: {session.loginId}</p>
+        <button className="button button--primary" type="button" onClick={logout}>
+          Logout
+        </button>
+      </section>
+    </main>
+  );
+}
+
+export function DashboardPlaceholderPage() {
+  return <PlaceholderPage requiredRole="member" />;
+}
+
+export function AdminPlaceholderPage() {
+  return <PlaceholderPage requiredRole="admin" />;
+}
+
+export function LoginPage() {
+  return <LoginAndRecoveryPage />;
+}
+
+function LoginAndRecoveryPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const resetToken = searchParams.get("reset");
+  const [mode, setMode] = useState<"login" | "forgot" | "totp" | "changePassword" | "reset">(
+    resetToken ? "reset" : "login",
+  );
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [challenge, setChallenge] = useState("");
+  const [totpSecret, setTotpSecret] = useState("");
+  const [totpUrl, setTotpUrl] = useState("");
+  const [loginId, setLoginId] = useState("");
+  const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
+
+  useEffect(() => {
+    if (resetToken) return;
+    let active = true;
+    void fetchSession().then((session) => {
+      if (!active || !session) return;
+      navigate(session.role === "member" ? "/dashboard" : "/admin", { replace: true });
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigate, resetToken]);
+
+  async function apiRequest(path: string, body: unknown) {
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+    const base = apiUrl.replace(/\/$/, "");
+    const csrfResponse = await fetch(`${base}/auth/csrf`, { credentials: "include" });
+    const csrfResult: unknown = await csrfResponse.json();
+    if (
+      !csrfResponse.ok ||
+      typeof csrfResult !== "object" ||
+      csrfResult === null ||
+      !("csrfToken" in csrfResult) ||
+      typeof csrfResult.csrfToken !== "string"
+    ) {
+      throw new Error("Unable to prepare a secure request.");
+    }
+    const response = await fetch(`${base}${path}`, {
+      method: "POST",
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": csrfResult.csrfToken,
+      },
+      body: JSON.stringify(body),
+    });
+    const result: unknown = await response.json();
+    if (!response.ok) {
+      throw new Error(getApiErrorMessage(result, "The request could not be completed."));
+    }
+    return result;
+  }
+
+  async function submitLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setMessage("");
+    try {
+      const result = (await apiRequest("/auth/login", {
+        loginId,
+        password,
+        rememberMe,
+      })) as {
+        status: string;
+        role?: "member" | "admin";
+        challenge?: string;
+        secret?: string;
+        otpauthUrl?: string;
+      };
+      if (result.status === "password_change_required" && result.challenge) {
+        setChallenge(result.challenge);
+        setMode("changePassword");
+      } else if (result.status === "totp_setup_required" && result.secret && result.otpauthUrl) {
+        setTotpSecret(result.secret);
+        setTotpUrl(result.otpauthUrl);
+        setMode("totp");
+      } else if (result.status === "totp_required") {
+        setMode("totp");
+      } else if (result.status === "ok") {
+        navigate(result.role === "admin" ? "/admin" : "/dashboard", { replace: true });
+      }
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "Login failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitTotp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const result = (await apiRequest("/auth/login", {
+        loginId,
+        password,
+        rememberMe,
+        totpCode: form.get("totpCode"),
+        totpSecret: totpSecret || undefined,
+      })) as { status: string; role?: "member" | "admin" };
+      if (result.status === "ok") {
+        navigate(result.role === "admin" ? "/admin" : "/dashboard", { replace: true });
+      }
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "TOTP verification failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitPasswordChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      const result = (await apiRequest("/auth/change-password", {
+        challenge,
+        password: form.get("password"),
+        confirmPassword: form.get("confirmPassword"),
+      })) as { status: string; role?: "member" | "admin" };
+      if (result.role === "member") {
+        navigate("/dashboard", { replace: true });
+        return;
+      }
+      setMode("login");
+      setPassword("");
+      setChallenge("");
+      setMessage("Password changed. Please log in again.");
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "Password change failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitForgot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      await apiRequest("/auth/forgot-password", { email: form.get("email") });
+      setMessage("If the e-mail is registered, reset links have been sent.");
+      setMode("login");
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "Unable to send reset links.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitReset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!resetToken) return;
+    setBusy(true);
+    setError("");
+    const form = new FormData(event.currentTarget);
+    try {
+      await apiRequest("/auth/reset-password", {
+        token: resetToken,
+        password: form.get("password"),
+        confirmPassword: form.get("confirmPassword"),
+      });
+      setMode("login");
+      setPassword("");
+      setMessage("Password reset successfully. Please log in.");
+    } catch (error: unknown) {
+      setError(error instanceof Error ? error.message : "Password reset failed.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="account-page section-shell">
+      <section className="account-card login-card">
+        <p className="eyebrow">{landingContent.loginLabel}</p>
+        <h1>
+          {mode === "forgot"
+            ? "Recover password"
+            : mode === "totp"
+              ? "Two-factor verification"
+              : mode === "changePassword"
+                ? "Change password"
+                : mode === "reset"
+                  ? "Set new password"
+                  : landingContent.accountPages.loginTitle}
+        </h1>
+        {message ? (
+          <p className="signup-success" role="status">
+            {message}
+          </p>
+        ) : null}
+        {error ? (
+          <p className="signup-error" role="alert">
+            {error}
+          </p>
+        ) : null}
+
+        {mode === "login" ? (
+          <form className="signup-form login-form" noValidate onSubmit={submitLogin}>
+            <FormField id="loginId" label="Login ID">
+              <input
+                className="form-control"
+                id="loginId"
+                name="loginId"
+                value={loginId}
+                onChange={(event) => setLoginId(event.target.value)}
+                autoComplete="username"
+                required
+              />
+            </FormField>
+            <FormField id="password" label="Password">
+              <div className="password-control">
+                <input
+                  className="form-control"
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  className="password-eye"
+                  type="button"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((visible) => !visible)}
+                >
+                  {showPassword ? "Hide" : "Show"}
+                </button>
+              </div>
+            </FormField>
+            <label className="signup-consent">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(event) => setRememberMe(event.target.checked)}
+              />
+              Remember me
+            </label>
+            <button className="button button--primary signup-submit" type="submit" disabled={busy}>
+              {busy ? "Signing in…" : "Login"}
+            </button>
+            <button
+              className="text-button"
+              type="button"
+              onClick={() => {
+                setError("");
+                setMessage("");
+                setMode("forgot");
+              }}
+            >
+              Forgot password?
+            </button>
+          </form>
+        ) : null}
+
+        {mode === "totp" ? (
+          <form className="signup-form" noValidate onSubmit={submitTotp}>
+            {totpUrl ? (
+              <p className="login-help">
+                Set up your authenticator with this secret: <code>{totpSecret}</code>
+              </p>
+            ) : null}
+            <FormField id="totpCode" label="6-digit TOTP code">
+              <input
+                className="form-control"
+                id="totpCode"
+                name="totpCode"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                autoComplete="one-time-code"
+                required
+              />
+            </FormField>
+            <button className="button button--primary signup-submit" type="submit" disabled={busy}>
+              Verify
+            </button>
+          </form>
+        ) : null}
+
+        {mode === "changePassword" ? (
+          <form className="signup-form" noValidate onSubmit={submitPasswordChange}>
+            <FormField id="newPassword" label="New password">
+              <input
+                className="form-control"
+                id="newPassword"
+                name="password"
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </FormField>
+            <FormField id="confirmNewPassword" label="Confirm new password">
+              <input
+                className="form-control"
+                id="confirmNewPassword"
+                name="confirmPassword"
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </FormField>
+            <button className="button button--primary signup-submit" type="submit" disabled={busy}>
+              Change password
+            </button>
+          </form>
+        ) : null}
+
+        {mode === "forgot" ? (
+          <form className="signup-form" noValidate onSubmit={submitForgot}>
+            <FormField id="recoveryEmail" label="Registered e-mail">
+              <input
+                className="form-control"
+                id="recoveryEmail"
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+              />
+            </FormField>
+            <button className="button button--primary signup-submit" type="submit" disabled={busy}>
+              Send reset link
+            </button>
+            <button className="text-button" type="button" onClick={() => setMode("login")}>
+              Back to login
+            </button>
+          </form>
+        ) : null}
+
+        {mode === "reset" ? (
+          <form className="signup-form" noValidate onSubmit={submitReset}>
+            <FormField id="resetPassword" label="New password">
+              <input
+                className="form-control"
+                id="resetPassword"
+                name="password"
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </FormField>
+            <FormField id="resetConfirmPassword" label="Confirm new password">
+              <input
+                className="form-control"
+                id="resetConfirmPassword"
+                name="confirmPassword"
+                type="password"
+                minLength={8}
+                autoComplete="new-password"
+                required
+              />
+            </FormField>
+            <button className="button button--primary signup-submit" type="submit" disabled={busy}>
+              Reset password
+            </button>
+          </form>
+        ) : null}
+      </section>
+    </main>
   );
 }
 

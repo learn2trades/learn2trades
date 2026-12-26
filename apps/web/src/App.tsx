@@ -3,7 +3,13 @@ import { Footer } from "./components/Footer";
 import { ApiHealth } from "./components/ApiHealth";
 import { Navbar } from "./components/Navbar";
 import { LandingPage } from "./site-pages/Landing";
-import { LoginPage, NotFoundPage, SignupPage } from "./site-pages/AccountPages";
+import {
+  AdminPlaceholderPage,
+  DashboardPlaceholderPage,
+  LoginPage,
+  NotFoundPage,
+  SignupPage,
+} from "./site-pages/AccountPages";
 
 function ReferralRoute() {
   const { code = "" } = useParams();
@@ -24,6 +30,8 @@ function AppLayout() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignupRoute />} />
+        <Route path="/dashboard" element={<DashboardPlaceholderPage />} />
+        <Route path="/admin" element={<AdminPlaceholderPage />} />
         <Route path="/:code" element={<ReferralRoute />} />
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

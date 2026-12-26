@@ -33,14 +33,7 @@
 :root {
   color-scheme: dark;
   --bg-base: #050505;
-  --gradient-page: linear-gradient(
-    180deg,
-    
-    #5b3a9c 0%,
-    #40296a 20%,
-    #3d2769 50%,
-    #1f1435 100%
-  );
+  --gradient-page: linear-gradient(180deg, #5b3a9c 0%, #40296a 20%, #3d2769 50%, #1f1435 100%);
   --surface: #1c1c1c;
   --surface-alt: #120d1f;
   --deep-purple: #2d2050;

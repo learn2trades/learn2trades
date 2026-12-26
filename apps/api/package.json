@@ -14,7 +14,9 @@
     "prisma:seed": "prisma db seed",
     "prisma:seed:typecheck": "tsc -p tsconfig.seed.json --noEmit",
     "test:mariadb-concurrency": "node -r dotenv/config ../../node_modules/jest/bin/jest.js --config ../../jest.config.cjs --runInBand --runTestsByPath src/lib/transaction.integration.spec.ts",
-    "test:mariadb-registration": "node scripts/test-registration-mariadb.cjs"
+    "test:mariadb-registration": "node scripts/test-registration-mariadb.cjs",
+    "test:mariadb-auth": "node scripts/test-auth-mariadb.cjs",
+    "test:auth-migration-empty": "node scripts/test-auth-migration-empty.cjs"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

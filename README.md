@@ -37,6 +37,27 @@ submissions per 15 minutes per client address. Validate the integration against 
 `npm run test:mariadb-registration -w @learn2trades/api`. The test runner refuses to
 write unless the database is the local `learn2trades_test` on port 3307.
 
+Member and admin login is available at `POST /api/auth/login`. The UI obtains a
+double-submit CSRF token from `GET /api/auth/csrf` before authentication state changes.
+Login sets HttpOnly access and refresh cookies. The refresh endpoint rotates and
+revokes sessions; logout revokes the current refresh session. Seeded accounts receive
+a forced-password-change challenge, and admins complete TOTP setup or verification
+before a successful login.
+Admin TOTP is controlled by `ADMIN_TOTP_ENABLED` (defaults to `true`). Setting it to
+`false` skips setup and verification only outside production; production always
+requires TOTP. Existing TOTP code and secrets remain stored when disabled.
+
+Part 4 database verification is available with:
+
+```powershell
+npm run test:mariadb-auth -w @learn2trades/api
+npm run test:auth-migration-empty -w @learn2trades/api
+```
+
+Both commands are restricted to the local `learn2trades_test` database on port
+`3307`. The empty-database migration command creates and removes only
+`learn2trades_auth_empty`.
+
 ### Local database
 
 Use an empty MariaDB 12.3 development/test database (not production). On Windows,

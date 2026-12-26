@@ -3,6 +3,8 @@ Learn 2 Trades: Copilot Agent Build Prompts
 Not built yet: matrix bonus amounts, triggers, depth limits and re-entry; payout cycle, charges and other withdrawal rules beyond the Rs. 500 minimum. Matrix placement and tree views are included.
 Before you start: have test keys for Razorpay, Hostinger SMTP, private S3-compatible storage and a video streaming service. Put secrets in .env, never in a prompt.
 
+___________________________________________
+
 Part 0. Project rules
 You are a senior full-stack developer building "Learn 2 Trades", a website selling eBooks and pre-recorded videos on trading and share markets.
 
@@ -32,7 +34,7 @@ Check that the instructions file has every stack item and rule, memory.txt exist
 
 update this task build or changes in "memory.txt" file in the project folder
 
-
+___________________________________________
 
 
 Part 1. Project setup
@@ -52,7 +54,7 @@ Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
 
-
+___________________________________________
 
 Part 2. Database
 Read .github/copilot-instructions.md and memory.txt.
@@ -91,7 +93,7 @@ Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
 
-
+___________________________________________
 
 Part 3. Referral links and registration
 Read .github/copilot-instructions.md and memory.txt.
@@ -114,7 +116,7 @@ The project now uses MariaDB 12.3, and Part 2 is complete and merged. Work direc
 
 update this task build or changes in "memory.txt" file in the project folder
 
-
+________________________________
 
 Part 4. Login and password recovery
 Read .github/copilot-instructions.md and memory.txt.
@@ -133,6 +135,7 @@ Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
 
+_______________________________
 
 Part 5. Packages and content management
 Read .github/copilot-instructions.md and memory.txt.
@@ -148,6 +151,9 @@ Upload valid, oversized and wrong-type files and assign materials to each packag
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+__________________________
+
 Part 6. Payments and upgrades
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -165,6 +171,9 @@ Use Razorpay test keys only. Test successful, failed and abandoned payments; inv
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
 Part 7. Library and content access
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -180,6 +189,10 @@ Test access with and without ownership, another member’s content id, expired l
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
 Part 8. Referral bonuses and wallet
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -200,6 +213,11 @@ Test every buyer level against every sponsor level, inactive sponsor, washed-out
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+
+___________________________________________
+
+
 Part 9. Refunds and chargebacks
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -216,6 +234,10 @@ Test refunds just before and after 24 hours, after an eBook download or video st
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
 Part 10. Matrix placement and tree view
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -234,6 +256,10 @@ Test no placement before 24 hours, refunded orders skipped, capture-time order, 
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
 Part 11. Member dashboard
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -245,6 +271,10 @@ On mobile and desktop widths test every screen with empty, loading and error sta
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
 Part 12. Admin panel
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -256,6 +286,11 @@ Test every admin screen and filter, member tokens rejected on admin APIs, no bal
 Fix failures, rerun, report pass or fail, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+
 Part 13. Security and testing
 Read .github/copilot-instructions.md and memory.txt.
 
@@ -270,6 +305,11 @@ Rerun all unit, integration and end-to-end tests and the dependency audit. Retes
 Report pass or fail and remaining risks, and record the results in memory.txt.
 
 update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+
 Part 14. Deployment on Hostinger
 Read .github/copilot-instructions.md and memory.txt.
 

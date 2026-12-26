@@ -1,4 +1,4 @@
-import { validateEnvironment } from "./environment";
+import { isAdminTotpRequired, validateEnvironment } from "./environment";
 
 describe("validateEnvironment", () => {
   const validEnvironment = {
@@ -13,6 +13,7 @@ describe("validateEnvironment", () => {
       PORT: 4000,
       FRONTEND_URL: "http://localhost:3000",
       REGISTRATION_ALLOWED_EMAIL_DOMAINS: "gmail.com,yahoo.com,hotmail.com,outlook.com",
+      ADMIN_TOTP_ENABLED: true,
     });
   });
 
@@ -48,5 +49,24 @@ describe("validateEnvironment", () => {
         REGISTRATION_ALLOWED_EMAIL_DOMAINS: "gmail.com,invalid domain",
       }),
     ).toThrow("REGISTRATION_ALLOWED_EMAIL_DOMAINS");
+  });
+
+  it("validates the admin TOTP switch and defaults it to enabled", () => {
+    expect(validateEnvironment(validEnvironment).ADMIN_TOTP_ENABLED).toBe(true);
+    expect(
+      validateEnvironment({ ...validEnvironment, ADMIN_TOTP_ENABLED: "false" }).ADMIN_TOTP_ENABLED,
+    ).toBe(false);
+    expect(() => validateEnvironment({ ...validEnvironment, ADMIN_TOTP_ENABLED: "no" })).toThrow(
+      "ADMIN_TOTP_ENABLED",
+    );
+  });
+
+  it("allows disabling admin TOTP outside production but never in production", () => {
+    expect(isAdminTotpRequired({ NODE_ENV: "development", ADMIN_TOTP_ENABLED: "false" })).toBe(
+      false,
+    );
+    expect(isAdminTotpRequired({ NODE_ENV: "test", ADMIN_TOTP_ENABLED: "false" })).toBe(false);
+    expect(isAdminTotpRequired({ NODE_ENV: "development", ADMIN_TOTP_ENABLED: "true" })).toBe(true);
+    expect(isAdminTotpRequired({ NODE_ENV: "production", ADMIN_TOTP_ENABLED: "false" })).toBe(true);
   });
 });

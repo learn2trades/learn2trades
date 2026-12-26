@@ -968,6 +968,333 @@
 
 - No implementation or verification remains pending.
 
+## 2026-12-26 — Part 4 login and password recovery
+
+### Prompt provided
+
+> Part 4. Login and password recovery
+>
+> Read `.github/copilot-instructions.md` and `memory.txt`. Build one login page for
+> members and admins. Use Login ID plus password and a show/hide eye button. LT IDs
+> are members and all other Login IDs are admins. Role determines the application
+> experience. Use secure httpOnly cookies and CSRF protection. Remember me must use
+> a rotating, revocable 30-day token. Seeded accounts must force a password change
+> at first login. Add admin TOTP two-factor login. Forgot password must accept a
+> registered e-mail and send a separate single-use 30-minute reset link for each
+> matching account, labelled with the member User ID. Return the same response
+> whether or not the e-mail exists. A reset must end all sessions. Rate-limit failed
+> logins. Add logout.
+>
+> Test member and admin login, wrong password, rate limiting, eye button, remember
+> me, logout, forced password change, admin TOTP, member access to admin APIs,
+> expired and reused reset links, unknown and shared e-mails, and session
+> revocation.
+
+### What was built/changed
+
+- Added member/admin login with Argon2id password verification and role-specific
+  access cookies.
+- Added rotating refresh sessions for member and admin actors, a 30-day Remember Me
+  refresh lifetime, short-lived session cookies when Remember Me is off, revocation,
+  logout and refresh endpoints.
+- Added double-submit CSRF cookies and `X-CSRF-Token` validation for login and
+  authentication state changes.
+- Added forced first-login password-change challenges for seeded member and admin
+  accounts.
+- Added self-contained TOTP generation and verification for admins, including first
+  login setup and subsequent six-digit code validation.
+- Added forgot-password and reset-password endpoints. Matching member accounts receive
+  separate 30-minute single-use links; unknown e-mails receive the same success
+  response. Reset invalidates remaining reset tokens and revokes member sessions.
+- Added login UI states for eye-toggle password entry, Remember Me, forgot password,
+  TOTP setup/verification, forced password change and reset password.
+- Added `/api/auth/me` and `/api/auth/admin-only-check` for role and protected-admin
+  checks.
+
+### Files changed
+
+- `apps/api/src/middleware/auth.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/services/auth.ts`
+- `apps/api/src/services/auth.spec.ts`
+- `apps/api/src/services/password-reset-mailer.ts`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm test -- --runInBand`: PASS — 51 tests passed; 2 database opt-in suites skipped
+  in the ordinary run.
+- `npm run typecheck -w @learn2trades/api`: PASS.
+- `npm run typecheck -w @learn2trades/web`: PASS.
+- `npm run build -w @learn2trades/web`: PASS.
+- Nest API build (`cd apps/api && npx nest build`): PASS.
+- `npm run lint`: PASS.
+- TOTP tests: PASS for secret format, matching codes and malformed/wrong codes.
+- Prisma client regeneration was attempted twice but was blocked by an existing
+  Windows file-lock `EPERM` on the Prisma query-engine DLL. The existing generated
+  client and the direct API build remained usable.
+
+### Decisions
+
+- Used HttpOnly access and refresh cookies. The CSRF cookie is readable by the UI and
+  the authentication mutating endpoints require it to match `X-CSRF-Token`.
+- Admin TOTP setup uses a generated base32 secret returned once for authenticator
+  setup; subsequent login requires the saved secret and a six-digit code.
+- Forced password changes use a five-minute signed challenge and revoke all existing
+  sessions after the password is changed.
+- Password reset links use token hashes only and reset sessions for the account.
+- Forgot-password e-mail delivery uses the existing SMTP-backed interface in
+  production and a fake mailer outside production. Real Hostinger SMTP delivery
+  remains pending.
+
+### Pending
+
+- Complete database-backed login, TOTP, reset and session integration tests against
+  `learn2trades_test`.
+- Resolve the Windows Prisma engine file lock when regenerating or run a clean
+  `prisma generate` on the normal project host.
+- Connect the role-specific login result to future member/admin dashboards. Part 11
+  and Part 12 will provide their complete application surfaces.
+
+## 2026-12-26 — Part 4 MariaDB integration testing and fixes
+
+### Prompt provided
+
+> Finish testing Part 4 against the MariaDB 12.3 test database. Add integration
+> tests for member and admin login, wrong password, rate limit, remember me, refresh
+> token rotation and reuse, logout, forced password change, admin TOTP with wrong and
+> reused codes, member access to admin APIs, expired and reused reset links, unknown
+> e-mail, shared e-mail with several accounts, session revocation and missing CSRF.
+> Check the eye button and login flows in a browser. Confirm whether a migration was
+> added and test it on an empty database. Fix failures and report pass or fail for
+> each item. Stop dev servers and do not commit or push.
+
+### What was built/changed
+
+- Added a database-backed Part 4 integration suite
+  `apps/api/src/services/auth.integration.spec.ts`.
+- Added `test:mariadb-auth` and `test:auth-migration-empty` workspace scripts.
+- Added a test-only rate-limit reset hook and corrected login middleware order so
+  missing CSRF is rejected before login rate limiting.
+- Fixed refresh-token lifetime preservation so non-Remember-Me sessions do not become
+  30-day sessions after refresh.
+- Fixed password-reset reuse protection using an atomic conditional token claim.
+- Fixed cookie handling needed for logout and refresh tests.
+- Added TOTP replay protection with `admins.totp_last_counter`.
+- Added migration
+  `apps/api/prisma/migrations/20261226101800_part4_totp_replay/migration.sql`.
+- Added README commands for the MariaDB auth and empty-migration test runners.
+
+### Files changed
+
+- `README.md`
+- `apps/api/package.json`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261226101800_part4_totp_replay/migration.sql`
+- `apps/api/scripts/test-auth-mariadb.cjs`
+- `apps/api/scripts/test-auth-migration-empty.cjs`
+- `apps/api/src/middleware/rate-limit.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/services/auth.integration.spec.ts`
+- `apps/api/src/services/auth.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Member login: PASS against MariaDB 12.3.4.
+- Admin login: PASS with TOTP setup and an existing TOTP secret.
+- Wrong password: PASS, returned 401.
+- Login rate limit: PASS, returned 429 after the test limit.
+- Remember Me: PASS, 30-day refresh cookie set.
+- Non-Remember-Me session cookie: PASS, no 30-day Max-Age.
+- Refresh token rotation: PASS.
+- Refresh token reuse: PASS, reused token rejected 401.
+- Logout: PASS, refresh session revoked and refresh reuse rejected.
+- Forced member password change: PASS.
+- Forced admin password change: PASS.
+- Admin TOTP wrong code: PASS, rejected 401.
+- Admin TOTP reused code: PASS, replay rejected 401.
+- TOTP setup wrong code: PASS.
+- TOTP setup success: PASS.
+- Member access to admin API: PASS, returned 403.
+- Missing CSRF token: PASS, returned 403.
+- Shared e-mail: PASS, separate reset links for both accounts.
+- Unknown e-mail: PASS, identical success response.
+- Expired reset link: PASS, rejected 400.
+- Reused reset link: PASS, second use rejected 400.
+- Reset session revocation: PASS, active sessions returned to zero.
+- Browser eye button: PASS; password changed from `password` to `text` and back to
+  a Hide/Show control state.
+- Browser login flow: PASS for the login form, wrong-password alert, forgot-password
+  form and reset-password route.
+- Empty MariaDB migration database: PASS; migration created 22 tables and
+  `admins.totp_last_counter`.
+- `learn2trades_auth_empty` cleanup: PASS; temporary database was dropped.
+- MariaDB auth suite: PASS, 10 tests passed.
+- Ordinary Jest suite: PASS, 51 tests passed and database opt-in suites skipped.
+- `npm run lint`: PASS.
+- `npm run typecheck`: PASS for shared, API and web.
+- `npm run build`: PASS for shared, API and web.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- TOTP replay protection stores the latest accepted 30-second counter on the admin.
+  A code from the prior or current counter remains replay-safe relative to that
+  stored counter.
+- The refresh route preserves the 30-day versus short-session lifetime of the session
+  it rotates.
+- Password reset consumption is conditional and transactional, so a reused or raced
+  token cannot reset the password twice.
+- The empty migration test uses only
+  `learn2trades_auth_empty`, never `learn2trades_test` or any other database.
+
+### Pending
+
+- Real Hostinger SMTP delivery remains pending.
+- Browser testing used the existing local service and could not validate a seeded
+  root forced-change login beyond the API integration coverage; no seed password was
+  changed.
+
+## 2026-12-26 — Login redirect and protected placeholders
+
+### Prompt provided
+
+> Fix the missing redirect after login. After successful member/admin login, redirect
+> to `/dashboard` or `/admin`, including after forced password change or TOTP.
+> Create protected placeholder member/admin pages showing Welcome, Login ID and Logout.
+> Logged-out visitors must go to `/login`; members cannot open `/admin`; refresh keeps
+> the user logged in; already logged-in `/login` visitors go to their page. Protect
+> `/dashboard` and `/admin` before the referral catch-all, and logout returns to
+> `/login`. Use a temporary MariaDB member for a browser test, remove it, stop servers,
+> and do not reset accounts, commit or push.
+
+### What was built/changed
+
+- Successful member/admin login now navigates to `/dashboard` or `/admin`.
+- TOTP success navigates to the admin placeholder.
+- Forced-member password change now establishes a short member session and redirects
+  to `/dashboard`.
+- Forced-admin password change clears any session and returns the UI to login for
+  the required subsequent TOTP/admin login.
+- Added session-aware `/dashboard` and `/admin` placeholder routes.
+- Each placeholder checks `/api/auth/me`, tries refresh if access is no longer valid,
+  redirects wrong-role members/admins, and provides Logout.
+- `/api/auth/me` now returns the real member User ID or admin Login ID.
+- `/login` checks the current session and redirects an already logged-in user.
+- Added explicit dashboard/admin routes before `/:code`, preventing catch-all capture.
+- Logout clears both cookies and navigates to `/login`.
+
+### Files changed
+
+- `apps/api/src/routes/auth.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Temporary MariaDB member:
+  PASS; `LT1641327` was created with an isolated test password and removed afterward.
+- Temporary-member cleanup verification: PASS; database count is zero.
+- Browser member login: PASS; redirected to `/dashboard`.
+- Dashboard content: PASS; showed `Welcome`, `Login ID: LT1641327`, and Logout.
+- Already logged-in opening `/login`: PASS; redirected to `/dashboard`.
+- Refresh while logged in: PASS; dashboard remained loaded and session was restored.
+- Member opening `/admin`: PASS; redirected to `/dashboard`.
+- Logout: PASS; returned to `/login`.
+- Login again after logout: PASS; redirected to `/dashboard`.
+- Logged-out `/dashboard`: PASS; redirected to `/login`.
+- Logged-out `/admin`: PASS; redirected to `/login`.
+- Explicit `/dashboard` and `/admin` routes: PASS; neither was handled by referral
+  catch-all behavior.
+- Ordinary unit suite: PASS; 51 tests passed.
+- ESLint and Prettier: PASS.
+- API and web direct typechecks: PASS.
+- API and web builds: PASS.
+- Temporary browser servers: PASS; stopped and ports 3000/4000 are free.
+- No account reset or existing seeded account modification was performed.
+- No commit or push was performed.
+
+### Decisions
+
+- Protected placeholders use `/api/auth/me` and refresh only after an access-cookie
+  rejection, preserving the existing HttpOnly token model.
+- Wrong-role visitors are redirected to their own protected page rather than exposed
+  to the wrong role.
+- A forced-admin password change ends the forced-change challenge and requires normal
+  login/TOTP completion, avoiding TOTP bypass.
+
+### Pending
+
+- Full member/admin dashboards remain for Parts 11 and 12.
+- Real Hostinger SMTP delivery remains pending.
+
+## 2026-12-26 — Configurable admin TOTP
+
+### Prompt provided
+
+> Add an `ADMIN_TOTP_ENABLED` environment setting, default `true`. When false,
+> admin login skips TOTP setup and verification, while still requiring the password
+> and any forced password change. In production, ignore false and keep TOTP required.
+> Keep TOTP code and stored secrets. Add the setting to `apps/api/.env.example` and
+> README, and test enabled, disabled and production behavior. Do not commit or push.
+
+### What was built/changed
+
+- Added validated `ADMIN_TOTP_ENABLED` configuration, defaulting to true and only
+  accepting literal `true` or `false`.
+- Added a helper that allows disabling TOTP outside production but always returns
+  required in production.
+- Admin login bypasses TOTP setup/verification only when explicitly disabled outside
+  production. The password and forced-password-change check remain ahead of this
+  option. Existing TOTP secret and replay counter are left unchanged.
+- Documented the setting in `.env.example` and README.
+- Added configuration tests and MariaDB-backed route tests for TOTP enabled,
+  disabled-with-existing-secret, disabled-with-no-setup, disabled plus forced
+  password change, and production false override.
+
+### Files changed
+
+- `apps/api/.env.example`
+- `apps/api/src/config/environment.ts`
+- `apps/api/src/config/environment.spec.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/services/auth.integration.spec.ts`
+- `README.md`
+- `memory.txt`
+
+### Tests carried out and results
+
+- `npm run test:mariadb-auth -w @learn2trades/api`: PASS — 12 integration tests.
+  Includes enabled TOTP setup/replay controls; disabled TOTP login with a stored
+  secret without modifying it; disabled login without TOTP setup; forced password
+  change still required while disabled; and production requiring TOTP when the
+  setting is false.
+- `npm test -- --runInBand`: PASS — 53 passed; 14 opt-in database integration tests
+  skipped in the normal run.
+- `npm run typecheck -w @learn2trades/api`: PASS.
+- `npm run lint`: PASS, including Prettier.
+- No development server was started. A listener was present on port 3000 at final
+  inspection and was left untouched because this task did not start it.
+- No commit or push was performed.
+
+### Decisions
+
+- Only literal `"false"` disables the setting. Invalid values fail startup through
+  environment validation rather than silently changing security behavior.
+- Production is a hard override, regardless of the configured value.
+- TOTP secrets and verification code remain present and functional; disabling the
+  setting only bypasses their use during admin login outside production.
+
+### Pending
+
+- No implementation or requested test remains pending.
+- Real Hostinger SMTP delivery remains pending from the earlier Part 4 work.
+
 ## 2026-12-25 — Replace footer navigation area with PNG logo
 
 ### Prompt provided

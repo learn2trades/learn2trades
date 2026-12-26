@@ -10,11 +10,11 @@ export function createRateLimiter(options: {
   limit: number;
   windowMs: number;
   now?: () => number;
-}): RequestHandler {
+}): RequestHandler & { reset: () => void } {
   const entries = new Map<string, RateLimitEntry>();
   const now = options.now ?? Date.now;
 
-  return (request: Request, response: Response, next: NextFunction) => {
+  const handler = (request: Request, response: Response, next: NextFunction) => {
     const currentTime = now();
     const key = request.ip ?? request.socket.remoteAddress ?? "unknown";
     let entry = entries.get(key);
@@ -34,4 +34,9 @@ export function createRateLimiter(options: {
     }
     next();
   };
+  return Object.assign(handler, {
+    reset: () => {
+      entries.clear();
+    },
+  });
 }
