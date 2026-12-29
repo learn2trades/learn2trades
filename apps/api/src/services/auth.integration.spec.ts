@@ -264,6 +264,48 @@ integrationSuite("Part 4 authentication on MariaDB 12.3", () => {
     expect(wrong.status).toBe(401);
   });
 
+  it("blocks login and revokes sessions for a blocked member", async () => {
+    await prisma.user.update({
+      where: { id: memberId },
+      data: { blockedAt: new Date() },
+    });
+    const blockedCsrf = await csrf();
+    const blocked = await post(
+      "/login",
+      { loginId: memberUserId, password: "member-passphrase", rememberMe: false },
+      blockedCsrf.cookieHeader,
+      blockedCsrf.csrfToken,
+    );
+    expect(blocked.status).toBe(403);
+
+    await prisma.user.update({
+      where: { id: memberId },
+      data: { blockedAt: null },
+    });
+  });
+
+  it("allows an inactive member to log in", async () => {
+    const userId = await uniqueUserId();
+    const inactiveMember = await createMember({
+      userId,
+      email: `inactive-auth-${randomInt(1_000_000)}@gmail.com`,
+      password: "inactive-passphrase",
+      status: UserStatus.INACTIVE,
+    });
+    createdUserIds.push(inactiveMember.id);
+
+    const csrfState = await csrf();
+    const response = await post(
+      "/login",
+      { loginId: userId, password: "inactive-passphrase", rememberMe: false },
+      csrfState.cookieHeader,
+      csrfState.csrfToken,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "ok", role: "member" });
+    expect(setCookieHeaders(response).join(";")).toMatch(/access_token=/);
+  });
+
   it("rotates remember-me refresh tokens and rejects reuse", async () => {
     const csrfState = await csrf();
     const login = await post(

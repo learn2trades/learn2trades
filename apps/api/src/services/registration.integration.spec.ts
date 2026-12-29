@@ -215,6 +215,9 @@ integrationSuite("referral registration on MariaDB 12.3", () => {
       }),
     ).toBeGreaterThanOrEqual(2);
 
+    const rootEmailCountBeforeSelfReferral = await prisma.user.count({
+      where: { email: rootSponsor.email },
+    });
     const selfReferralResponse = await postRegistration({
       ...registration,
       fullName: rootSponsor.fullName,
@@ -227,7 +230,7 @@ integrationSuite("referral registration on MariaDB 12.3", () => {
       await prisma.user.count({
         where: { email: rootSponsor.email },
       }),
-    ).toBe(2);
+    ).toBe(rootEmailCountBeforeSelfReferral + 1);
 
     const collisionCode = await uniqueReferralCode();
     const collisionUserId = await uniqueUserId();

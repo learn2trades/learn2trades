@@ -6,8 +6,8 @@ import { landingContent } from "../content/landing";
 
 function PageShell({ eyebrow, title, detail }: { eyebrow: string; title: string; detail: string }) {
   return (
-    <main className="account-page section-shell">
-      <div className="account-card">
+    <main className="account-page section-shell auth-page">
+      <div className="account-card auth-card">
         <p className="eyebrow">{eyebrow}</p>
         <h1>{title}</h1>
         <p>{detail}</p>
@@ -19,17 +19,17 @@ function PageShell({ eyebrow, title, detail }: { eyebrow: string; title: string;
   );
 }
 
-type SessionResult = {
+export type SessionResult = {
   role: "member" | "admin";
   loginId: string;
 };
 
-function apiBase() {
+export function apiBase() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
   return apiUrl.replace(/\/$/, "");
 }
 
-async function fetchCsrf() {
+export async function fetchCsrf() {
   const response = await fetch(`${apiBase()}/auth/csrf`, { credentials: "include" });
   const result: unknown = await response.json();
   if (
@@ -44,7 +44,7 @@ async function fetchCsrf() {
   return result.csrfToken;
 }
 
-async function fetchSession(): Promise<SessionResult | null> {
+export async function fetchSession(): Promise<SessionResult | null> {
   const meResponse = await fetch(`${apiBase()}/auth/me`, { credentials: "include" });
   if (meResponse.ok) {
     const result: unknown = await meResponse.json();
@@ -145,6 +145,82 @@ function PlaceholderPage({ requiredRole }: { requiredRole: "member" | "admin" })
         <p className="eyebrow">Welcome</p>
         <h1>Welcome</h1>
         <p className="placeholder-login-id">Login ID: {session.loginId}</p>
+        {requiredRole === "member" ? (
+          <>
+            <Link className="button button--secondary" to="/dashboard/wallet">
+              Wallets and package activation
+            </Link>
+            <Link className="button button--secondary" to="/dashboard/packages">
+              View packages
+            </Link>
+            <Link className="button button--secondary" to="/dashboard/library">
+              Open library
+            </Link>
+            <Link className="button button--secondary" to="/dashboard/matrix-tree">
+              View matrix trees
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link className="button button--secondary" to="/admin/dashboard">
+              Dashboard
+            </Link>
+            <Link className="button button--secondary" to="/admin/activation">
+              Member activation
+            </Link>
+            <Link className="button button--secondary" to="/admin/withdrawals">
+              Withdraw history
+            </Link>
+            <Link className="button button--secondary" to="/admin/content">
+              Library Settings
+            </Link>
+            <Link className="button button--secondary" to="/admin/package-settings">
+              Package Settings
+            </Link>
+            <Link className="button button--secondary" to="/admin/members">
+              Member List
+            </Link>
+            <Link className="button button--secondary" to="/admin/member-income">
+              Member Income
+            </Link>
+            <Link className="button button--secondary" to="/admin/deposit-history">
+              Deposit History
+            </Link>
+            <Link className="button button--secondary" to="/admin/withdraw-history">
+              Withdraw History
+            </Link>
+            <Link className="button button--secondary" to="/admin/transfer-history">
+              Transfer History
+            </Link>
+            <Link className="button button--secondary" to="/admin/upgrade-history">
+              Upgrade History
+            </Link>
+            <Link className="button button--secondary" to="/admin/refund-history">
+              Refund History
+            </Link>
+            <Link className="button button--secondary" to="/admin/washout-history">
+              Washout History
+            </Link>
+            <Link className="button button--secondary" to="/admin/audit-log">
+              Audit Log
+            </Link>
+            <Link className="button button--secondary" to="/admin/payment-settings">
+              Payment settings
+            </Link>
+            <Link className="button button--secondary" to="/admin/wallets">
+              Review Add money requests
+            </Link>
+            <Link className="button button--secondary" to="/admin/refunds">
+              Review package refunds
+            </Link>
+            <Link className="button button--secondary" to="/admin/matrix-tree">
+              View matrix trees
+            </Link>
+            <Link className="button button--secondary" to="/admin/matrix-tree">
+              View matrix trees
+            </Link>
+          </>
+        )}
         <button className="button button--primary" type="button" onClick={logout}>
           Logout
         </button>
@@ -168,7 +244,7 @@ export function LoginPage() {
 function LoginAndRecoveryPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const resetToken = searchParams.get("reset");
+  const resetToken = searchParams.get("reset") ?? searchParams.get("token");
   const [mode, setMode] = useState<"login" | "forgot" | "totp" | "changePassword" | "reset">(
     resetToken ? "reset" : "login",
   );
@@ -349,8 +425,8 @@ function LoginAndRecoveryPage() {
   }
 
   return (
-    <main className="account-page section-shell">
-      <section className="account-card login-card">
+    <main className="account-page section-shell auth-page">
+      <section className="account-card login-card auth-card">
         <p className="eyebrow">{landingContent.loginLabel}</p>
         <h1>
           {mode === "forgot"
@@ -716,8 +792,8 @@ function ReferralSignupPage({ referralCode }: { referralCode: string }) {
   }
 
   return (
-    <main className="account-page section-shell">
-      <section className="account-card signup-card">
+    <main className="account-page section-shell auth-page">
+      <section className="account-card signup-card auth-card">
         <p className="eyebrow">{landingContent.signupLabel}</p>
         <h1>{landingContent.accountPages.signupTitle}</h1>
         {referral.status === "loading" ? <p role="status">Checking referral link…</p> : null}

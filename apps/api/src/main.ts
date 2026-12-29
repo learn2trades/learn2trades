@@ -7,9 +7,16 @@ import { ConfigService } from "@nestjs/config";
 import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "./filters/http-exception.filter";
 import { authRouter } from "./routes/auth.js";
-import { ebooksRouter } from "./routes/ebooks.js";
+import { adminContentRouter, memberPackagesRouter } from "./routes/content.js";
+import { ebooksRouter, videosRouter } from "./routes/ebooks.js";
+import { memberLibraryRouter } from "./routes/library.js";
 import { healthRouter } from "./routes/health.js";
 import { jobsRouter } from "./routes/jobs.js";
+import { adminWalletRouter, memberWalletRouter } from "./routes/wallets.js";
+import { adminRefundRouter, memberRefundRouter } from "./routes/refunds.js";
+import { adminMatrixRouter, memberMatrixRouter } from "./routes/matrix.js";
+import { memberRouter } from "./routes/member.js";
+import { adminReportsRouter, memberDocumentsRouter } from "./routes/admin-reports.js";
 import { errorHandler } from "./middleware/error.js";
 
 async function bootstrap() {
@@ -39,8 +46,21 @@ async function bootstrap() {
   server.use("/health", healthRouter);
   server.use("/api/auth", authRouter);
   server.use("/auth", authRouter);
+  server.use("/api/admin/content", adminContentRouter);
+  server.use("/api/packages", memberPackagesRouter);
+  server.use("/api/library", memberLibraryRouter);
+  server.use("/api/wallets", memberWalletRouter);
+  server.use("/api/admin/wallets", adminWalletRouter);
+  server.use("/api/refunds", memberRefundRouter);
+  server.use("/api/admin/refunds", adminRefundRouter);
+  server.use("/api/matrix", memberMatrixRouter);
+  server.use("/api/admin/matrix", adminMatrixRouter);
+  server.use("/api/member", memberRouter);
+  server.use("/api/admin/reports", adminReportsRouter);
+  server.use("/api/member/documents", memberDocumentsRouter);
   server.use("/jobs", jobsRouter);
   server.use("/ebooks", ebooksRouter);
+  server.use("/videos", videosRouter);
   server.use(errorHandler);
 
   app.useGlobalFilters(new HttpExceptionFilter());

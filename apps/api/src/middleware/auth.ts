@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { sendApiError } from "./error.js";
+import { prisma } from "../lib/prisma.js";
 
 export interface AuthRequest extends Request {
   userId?: string;
@@ -8,7 +9,7 @@ export interface AuthRequest extends Request {
   role?: "member" | "admin";
 }
 
-export function requireAuth(request: AuthRequest, response: Response, next: NextFunction) {
+export async function requireAuth(request: AuthRequest, response: Response, next: NextFunction) {
   const authorization = request.headers.authorization;
   const bearerToken = authorization?.startsWith("Bearer ") ? authorization.slice(7) : undefined;
   const cookieToken = request.cookies.access_token as string | undefined;
@@ -26,6 +27,14 @@ export function requireAuth(request: AuthRequest, response: Response, next: Next
     if (payload.role === "admin") {
       request.adminId = payload.sub;
     } else {
+      const member = await prisma.user.findUnique({
+        where: { id: payload.sub },
+        select: { blockedAt: true },
+      });
+      if (!member || member.blockedAt) {
+        sendApiError(response, 403, "Member account is blocked");
+        return;
+      }
       request.userId = payload.sub;
     }
     request.role = payload.role;

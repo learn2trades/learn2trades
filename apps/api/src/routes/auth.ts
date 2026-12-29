@@ -3,11 +3,11 @@ import argon2 from "argon2";
 import { Router } from "express";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { UserStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { sendApiError } from "../middleware/error.js";
 import { createRateLimiter } from "../middleware/rate-limit.js";
 import { requireAuth, requireAdmin, type AuthRequest } from "../middleware/auth.js";
+import { requireCsrf } from "../middleware/csrf.js";
 import {
   findActiveReferralSponsor,
   InvalidRegistrationError,
@@ -88,20 +88,6 @@ function csrfCookieOptions() {
   };
 }
 
-function requireCsrf(
-  request: import("express").Request,
-  response: import("express").Response,
-  next: import("express").NextFunction,
-) {
-  const cookieToken = request.cookies.csrf_token as string | undefined;
-  const headerToken = request.headers["x-csrf-token"];
-  if (!cookieToken || typeof headerToken !== "string" || cookieToken !== headerToken) {
-    sendApiError(response, 403, "Invalid CSRF token");
-    return;
-  }
-  next();
-}
-
 authRouter.get("/referrals/:code", referralLookupRateLimit, async (request, response, next) => {
   try {
     const code = request.params.code;
@@ -176,8 +162,8 @@ authRouter.post("/login", requireCsrf, loginRateLimit, async (request, response,
         sendApiError(response, 401, "Invalid login ID or password");
         return;
       }
-      if (user.status !== UserStatus.ACTIVE) {
-        sendApiError(response, 403, "Account is inactive");
+      if (user.blockedAt) {
+        sendApiError(response, 403, "Member account is blocked");
         return;
       }
       if (user.mustChangePassword) {

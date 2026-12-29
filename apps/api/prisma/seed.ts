@@ -5,10 +5,10 @@ import { generateReferralCode, hashSeedPassword } from "./seed-utils.js";
 const prisma = new PrismaClient();
 
 const packages = [
-  { level: 1, name: "Starter", pricePaise: 59_900 },
-  { level: 2, name: "Intern", pricePaise: 119_900 },
-  { level: 3, name: "Explorer", pricePaise: 249_900 },
-  { level: 4, name: "Mastery", pricePaise: 599_900 },
+  { level: 1, name: "Starter", pricePaise: 59_900, refundFeePaise: 9_900 },
+  { level: 2, name: "Intern", pricePaise: 119_900, refundFeePaise: 0 },
+  { level: 3, name: "Explorer", pricePaise: 249_900, refundFeePaise: 0 },
+  { level: 4, name: "Mastery", pricePaise: 599_900, refundFeePaise: 0 },
 ] as const;
 
 const bonusRules = [
@@ -68,7 +68,12 @@ async function seed() {
       await transaction.package.upsert({
         where: { level: item.level },
         create: { ...item, gstRate },
-        update: { name: item.name, pricePaise: item.pricePaise, gstRate },
+        update: {
+          name: item.name,
+          pricePaise: item.pricePaise,
+          refundFeePaise: item.refundFeePaise,
+          gstRate,
+        },
       });
     }
 

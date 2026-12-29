@@ -1475,3 +1475,3171 @@
 ### Pending
 
 - No implementation or verification remains pending.
+
+## 2026-12-26 — Part 5 packages and content management
+
+### Prompt provided
+
+> Build admin content management and the member package page. Give Starter 3 eBooks,
+> Intern 6 eBooks, Explorer videos + 3 eBooks, and Mastery videos + 6 eBooks. Admins
+> upload eBooks to private S3-compatible storage and videos to a streaming provider
+> through adapter interfaces, then assign them to packages. Validate type and size,
+> never expose public file URLs, and make only level + 1 purchasable. Use development
+> fakes because real providers are not configured. Test valid, oversized, and
+> wrong-type uploads, package assignments, role permissions, URL exposure, and purchase
+> eligibility. Do not commit or push.
+
+### What was built/changed
+
+- Added admin content APIs and `/admin/content` for upload, package assignment, and
+  assignment removal; endpoints require an admin role and CSRF protection for writes.
+- Added private eBook storage and protected-video adapter interfaces with development
+  fakes that retain files outside the public web root and return only opaque keys/IDs.
+  Production uploads return an explicit unavailable error until real adapters are
+  configured.
+- Validated PDF, MP4, and WebM MIME type, extension, file signature, title, and size
+  (20 MB eBooks, 500 MB videos). Enforced one package per material, eBook allowances
+  of 3/6/3/6, and videos only on Explorer or Mastery.
+- Added `/dashboard/packages` with every package's full GST-inclusive price, material
+  titles, and server-calculated purchase eligibility for exactly level + 1.
+- Added a database uniqueness migration and documented routes, limits, fake adapters,
+  and the MariaDB test command.
+
+### Files changed
+
+- `README.md`
+- `apps/api/package.json`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261226110300_part5_content_management/migration.sql`
+- `apps/api/src/main.ts`
+- `apps/api/src/middleware/csrf.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/routes/content.ts`
+- `apps/api/src/routes/content.integration.spec.ts`
+- `apps/api/src/services/content.ts`
+- `apps/api/src/services/content.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `apps/web/src/styles/index.css`
+- `package-lock.json`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB content suite: PASS — 6 tests. It uploaded valid, oversized, and
+  wrong-type files; assigned the required material counts to each package; rejected
+  cross-package assignment, excess eBooks, and videos on basic packages; confirmed
+  members cannot read or write admin content; checked that API responses contain no
+  public URLs or storage/provider identifiers; and checked level 0 through 4 purchase
+  eligibility.
+- MariaDB auth regression suite: PASS — 12 tests.
+- Full Jest suite: PASS — 57 passed; 16 opt-in integration tests skipped.
+- Empty MariaDB migration test: PASS — 22 tables created, including the Part 5 index
+  migration.
+- Part 5 migration deployed to local MariaDB 12.3 `learn2trades_test`: PASS; verified
+  the unique `package_content.content_item_id` index and migration record.
+- API TypeScript typecheck and Nest build: PASS.
+- Web TypeScript typecheck: PASS.
+- Repository lint and formatting checks: PASS.
+- Browser checks: PASS; logged-out visits to `/dashboard/packages` and
+  `/admin/content` redirect to `/login`.
+- `git diff --check`: PASS. No dev server was started by this task; no commit or push
+  was performed.
+- Prisma client generation was attempted but failed with Windows `EPERM` while
+  replacing the query-engine DLL. API typecheck and Nest compilation succeeded; the
+  schema migration was applied and integration tests passed.
+
+### Decisions
+
+- Only the package's defined eBook allowance is assignable; videos are allowed only
+  for Explorer and Mastery, with no unrequested video count imposed.
+- The next package is surfaced as purchase-eligible in the API and UI; payment
+  checkout remains out of scope for Part 5 and belongs to Part 6.
+- Upload limits are 20 MB for eBooks and 500 MB for videos. No public URLs are stored
+  or returned by the content-management/member-package APIs.
+
+### Pending
+
+- Configure and implement real private S3-compatible storage and streaming-provider
+  adapters before production uploads.
+- Retry Prisma client generation when the Windows query-engine DLL is not in use.
+- Payment checkout is pending Part 6.
+
+## 2026-12-26
+
+### Prompt provided
+
+- "the icons are not visible, fix it"
+
+### What was built/changed
+
+- Added the missing local SVG assets used by the dashboard, including the bookmark
+  filled state, so visible icons render and bookmark toggling retains its existing
+  behavior.
+
+### Files changed
+
+- `html/assets/icons/save.svg`
+- `html/assets/icons/Notification.svg`
+- `html/assets/icons/acadamic.svg`
+- `html/assets/icons/ilts.svg`
+- `html/assets/icons/web.svg`
+- `html/assets/icons/bookmark-select.svg`
+- `html/assets/icons/bookmark-fill.svg`
+- `html/assets/icons/home-Arrow.svg`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Verified all eight SVG files parse as XML and have explicit 24x24 dimensions.
+- Verified the dashboard's referenced icon filenames are present under
+  `html/assets/icons`.
+
+### Decisions
+
+- Kept the dashboard markup and its existing relative asset URLs unchanged; supplied
+  the missing local icon files rather than adding an external icon dependency.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Refine refund handling for sponsor bonuses
+
+### Prompt provided
+
+> Block a refund only if a bonus the member qualified for through this package is
+> AVAILABLE (released), including funds already withdrawn, reserved, or transferred.
+> PENDING bonuses must not block; allow the refund and cancel them permanently with
+> their release jobs in the same transaction. Washed-out and cancelled bonuses never
+> block. If release and refund happen together, only one outcome is possible: released
+> and refund rejected, or refunded and bonus cancelled. A release already due because
+> 24 hours passed or content was accessed counts as released even before cron runs.
+> Correct the warnings, project instructions, README and tests. Test pending,
+> available, due-but-unprocessed, self-referral, and the release/refund race. Use the
+> test database, stop dev servers, do not commit or push, and update this file.
+
+### What was built/changed
+
+- Refunds now reject only when a qualifying bonus is AVAILABLE. This remains true
+  regardless of a later transfer or withdrawal reservation because the ledger status
+  stays AVAILABLE.
+- Qualified PENDING bonuses do not block an otherwise valid refund. The transaction
+  cancels those bonuses and their release jobs along with pending bonuses created by
+  the refunded activation.
+- Refund checks lock qualified bonus source orders and ledger rows. If a PENDING award
+  is already due from a closed refund right, elapsed 24 hours, or content access, the
+  transaction releases it and commits before returning the refund rejection. This
+  serializes concurrent release and refund to either AVAILABLE/rejected or
+  CANCELLED/refunded.
+- Updated member warnings, project instructions, README, and MariaDB integration tests.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `apps/api/src/services/refunds.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Isolated MariaDB 12.3 wallet/refund tests: PASS — 31 tests across 2 suites,
+  including pending cancellation/jobs, released bonuses after transfer and withdrawal
+  reservation, due-but-unprocessed release, self-referral, washed-out/cancelled rows,
+  and release/refund concurrency.
+- API and web typechecks: PASS.
+- Production build: PASS.
+- Changed-source ESLint, Prettier check, and `git diff --check`: PASS.
+- Confirmed ports 3000 and 4000 are clear. No commit or push.
+
+### Decisions
+
+- A PENDING bonus only blocks once its source package's release trigger is due; the
+  refund transaction first closes that source refund right and releases its pending
+  awards, then returns a 409 after commit.
+- The release helper marks release jobs completed when an access, upgrade, or due
+  refund transaction releases their bonus. Refund cancellation marks pending release
+  jobs cancelled.
+
+### Pending
+
+- None.
+
+## 2026-12-27 — Fix company QR upload server error
+
+### Prompt provided
+
+> Reported "Internal server error" when uploading the company QR on
+> `/admin/payment-settings`, alongside normal React DevTools and HMR notices.
+
+### What was built/changed
+
+- Diagnosed the upload failure as the missing `20261227140000_part6_company_payment_qr`
+  migration in the API's configured local database.
+- Applied the migration to local `learn2trades_test`; no application code was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Migration status before repair: FAIL — the company QR migration was pending.
+- `prisma migrate deploy` against `learn2trades_test`: PASS.
+- Final migration status: PASS — database schema is up to date.
+- Running API health endpoint: PASS.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Applied the migration only to the local test database configured in `apps/api/.env`.
+- Left the user's running web and API processes alone; no production database was touched.
+
+### Pending
+
+- Refresh payment settings and retry the QR upload.
+
+## 2026-12-27 — Show submitted screenshots in Add money review
+
+### Prompt provided
+
+> Show the submitted payment screenshot in admin deposit requests.
+
+### What was built/changed
+
+- Corrected the screenshot URL returned by the admin top-up list to be relative to the
+  configured API base, avoiding a duplicated `/api` path.
+- Replaced the direct cross-origin `<img>` request with an authenticated fetch that
+  includes session credentials and renders the private image from a blob URL.
+- Added an integration assertion for the admin screenshot URL.
+
+### Files changed
+
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Wallet tests using a disposable MariaDB 12.3 test database: PASS — 2 suites, 7 tests.
+- API typecheck: PASS. Web production build: PASS.
+- ESLint and Prettier checks on changed source: PASS.
+- API TypeScript compilation via `npx nest build`: PASS.
+- Standard API build: blocked at Prisma client regeneration by `EPERM` on its Windows
+  query-engine DLL while the API process is running.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Kept screenshot retrieval admin-authenticated and non-cacheable; the browser now
+  sends credentials while fetching the private screenshot.
+- Did not stop the user's running API service.
+
+### Pending
+
+- Restart the running API process to load the compiled URL change, then refresh
+  `/admin/wallets` and verify the submitted screenshot renders.
+
+## 2026-12-27 — Responsive page container
+
+### Prompt provided
+
+- "in all html pages, note the red marked area. actually the container is fixed in
+  size, i need to fix it as it should be responsible"
+
+### What was built/changed
+
+- Removed the 425px maximum width from shared app containers so they expand to the
+  available viewport width.
+- Made the fixed bottom navigation fill the viewport with the app.
+
+### Files changed
+
+- `html/assets/css/custom-styles.css`
+- `html/js/navbar.js`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Verified all 12 app HTML pages use the shared stylesheet and the responsive
+  container override.
+- Verified the bottom navigation CSS and injected markup allow 100% width.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Applied the fix through the shared stylesheet and navbar script rather than editing
+  each page individually.
+
+### Pending
+
+- None.
+
+## 2026-12-26 — Bottom menu icon follow-up
+
+### Prompt provided
+
+- "menu icons are also not visible"
+
+### What was built/changed
+
+- Added the five missing local SVG assets used by the injected bottom navigation:
+  Home, Courses, Search, Messages, and Profile.
+
+### Files changed
+
+- `html/assets/icons/home.svg`
+- `html/assets/icons/course.svg`
+- `html/assets/icons/Search.svg`
+- `html/assets/icons/message.svg`
+- `html/assets/icons/user.svg`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Verified all five bottom-menu asset URLs resolve under `html/assets/icons`.
+- Verified the new SVG files parse as XML and have explicit 24x24 dimensions.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Kept the menu's existing markup and local relative URLs unchanged.
+
+### Pending
+
+- None.
+
+## 2026-12-27
+
+### Prompt provided
+
+- "i have placed 4 tiles, but only 2 are visible. i need 2 tiles in a row"
+
+### What was built/changed
+
+- Changed the affiliate bonus tiles from a horizontally scrolling row to a two-column
+  grid, keeping all four tiles visible in two rows.
+
+### Files changed
+
+- `html/affiliate.html`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Verified the page has four bonus tiles inside a `grid-cols-2` container.
+- Verified the generated stylesheet includes the `grid`, `grid-cols-2`, and `gap-3`
+  utilities.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Kept the existing card appearance and spacing while removing horizontal scrolling.
+
+### Pending
+
+- None.
+
+## 2026-12-27 — Part 6 wallets, QR top-ups, and package activation
+
+### Prompt provided
+
+> Implement Main and Withdraw wallets with integer-paise, append-only ledgers and
+> non-negative balances. Add member-generated company UPI QR top-ups with unique UTR,
+> private screenshot submission, and admin approval or rejection with a reason. Add
+> one-way Withdraw-to-Main transfers, reserved withdrawals with a Rs. 500 minimum,
+> and self/other-member next-package activation paid from the payer's Main wallet.
+> Activation must use the retry helper, update the recipient, store payer/recipient,
+> close the earlier refund right, call a Part 8 bonus stub for the recipient's sponsor,
+> and queue GST invoice work. Do not use Razorpay. Test concurrency, permissions,
+> approval idempotency, bonus availability, level order, and ledger reconciliation.
+
+### What was built/changed
+
+- Added Main/Withdraw wallet accounts, append-only wallet transactions, top-up and
+  decision records, payer/activation/refund fields on orders, and withdrawal
+  idempotency. Added MariaDB migrations, including database triggers preventing
+  wallet-ledger update or deletion.
+- Added locally generated UPI QR intents, duplicate-UTR rejection, private screenshot
+  storage and admin-only retrieval. Admin decisions require a recorded reason and
+  credit Main only on approval.
+- Added owner-scoped wallet summary, Withdraw-to-own-Main transfer, reserved
+  withdrawal requests, recipient lookup, and transactional/idempotent sequential
+  package activation. Activation uses integer paise, recipient sponsor bonus stub,
+  order payer/recipient data, prior-refund closure, and a unique GST invoice job.
+- Added member wallet/top-up/transfer/withdrawal/activation UI and admin top-up review
+  UI. Removed the unused Razorpay client, dependency, and environment variables.
+- Updated project instructions and README for the Part 6 QR flow, required UPI
+  settings, and production private screenshot directory.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `memory.txt`
+- `apps/api/.env.example`
+- `apps/api/package.json`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261227121800_part6_wallets_and_activation/migration.sql`
+- `apps/api/prisma/migrations/20261227130000_part6_wallet_ledger_immutable/migration.sql`
+- `apps/api/prisma/migrations/20261227133000_part6_topup_review_reason/migration.sql`
+- `apps/api/scripts/test-wallets-mariadb.cjs`
+- `apps/api/src/main.ts`
+- `apps/api/src/routes/wallets.ts`
+- `apps/api/src/services/payments.ts` (removed)
+- `apps/api/src/services/wallet-bonus.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.spec.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/index.css`
+- `package-lock.json`
+
+### Tests carried out and results
+
+- Local MariaDB 12.3 migrations applied to `learn2trades_test`; empty-database
+  migration verification: PASS — 25 tables and all Part 6 migrations deployed.
+- Wallet integration tests on a disposable MariaDB 12.3 database: PASS — QR
+  generation, private screenshot authorization, approval/rejection reasons, duplicate
+  approval and UTR, insufficient funds, concurrent purchases and transfers, recipient
+  level sequence, other-member activation, pending bonus exclusion, Rs. 499/500
+  withdrawal rules, idempotency, ledger reconciliation, and ledger immutability.
+- Existing MariaDB auth: PASS — 12 tests. Content: PASS — 4 tests (2 opt-in tests
+  skipped). Transaction retry concurrency: PASS — 1 test.
+- Full Jest suite: PASS — 59 passed; 17 opt-in tests skipped.
+- API and web TypeScript checks: PASS. Full monorepo production build: PASS.
+- Changed TypeScript/JavaScript files lint: PASS. Repository Prettier check and
+  `git diff --check`: PASS.
+- Full repository `npm run lint`: FAIL — 43 unused-symbol errors in untouched
+  `html/js` legacy files; no Part 6 files reported.
+- No development server was started. No commit or push was made.
+
+### Decisions
+
+- UPI payee name/address are environment configuration; no company UPI details were
+  supplied. QR generation reports a configuration error until they are set.
+- Screenshot files use a private local directory; development/tests default to the OS
+  temporary directory, while production requires `QR_TOPUP_STORAGE_DIR`.
+- Pending bonus rows are visible but do not fund Withdraw. The Part 8 bonus service
+  remains a no-op hook; actual bonus rules/credits are not invented. Refund execution
+  remains out of scope until Part 9.
+- One canceled test bonus ledger row and its source order/member remain in the
+  persistent `learn2trades_test` database from an early failed integration attempt;
+  the ledger's append-only trigger prevents deleting it. Later wallet tests use and
+  clean up a disposable database.
+- Left the pre-existing `prompt.txt` modification untouched.
+
+### Pending
+
+- Configure the actual `UPI_PAYEE_ADDRESS`, `UPI_PAYEE_NAME`, and production private
+  screenshot storage directory before deployment.
+- Implement bonus rules/credits in Part 8 and refund processing in Part 9.
+- The legacy `html/js` lint errors remain outside this task.
+
+## 2026-12-27 — Confirmed Part 9 refund rule
+
+### Prompt provided
+
+> Record the confirmed Part 9 rule in project instructions: only the activated
+> member may request a refund, including when another member paid. Request must be
+> within 24 hours of activation and before any eBook download or video start. Return
+> funds to the payer's Main wallet. Wallet top-ups are never refunded. A member can
+> activate any member by User ID. Do not build refunds, commit, or push.
+
+### What was built/changed
+
+- Documented Part 9 refund eligibility, timing, access restriction, destination wallet,
+  and exclusion of wallet top-ups in the project instructions.
+- Documented that members may activate any member by User ID.
+- Did not implement refund behavior.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Documentation-only change; no application tests run.
+- `git diff --check`: PASS.
+
+### Decisions
+
+- Refund implementation remains out of scope until the Part 9 implementation task.
+- No commit or push made.
+
+### Pending
+
+- Implement the documented refund rule in Part 9.
+
+## 2026-12-27 — Admin-managed company QR for Add money
+
+### Prompt provided
+
+> Add an admin-uploaded company QR under payment settings. Accept PNG, JPEG, or WebP
+> up to 2 MB, validate its real file type, show a preview, require the admin password
+> again, audit who changed it and when, and retain prior images. Members see the QR,
+> payee name, UPI ID, download link, and payee warning above Add money details. Require
+> authentication to fetch the image, disable submissions if no QR exists, and enforce
+> a unique, exactly 12-digit UTR in browser and server. Test uploads, authorization,
+> missing QR, UTR, and mobile layout. Use the test database; do not commit or push.
+
+### What was built/changed
+
+- Added admin upload and replacement for company QR images with PNG/JPEG/WebP signature
+  checks, a 2 MB limit, admin password re-verification, and an admin preview/history.
+- Kept each QR revision and private image file, recorded the changing admin and time,
+  and wrote a corresponding audit log entry.
+- Added authenticated member QR metadata/image endpoints. Add money shows the payee
+  name, UPI ID, QR download, and payment warning; it reports temporary unavailability
+  and disables submission until a QR is configured.
+- Enforced an exact 12-digit UTR in the UI, API route, and wallet service; retained
+  database uniqueness for duplicate UTR rejection.
+- Removed the old generated-UPI-QR endpoint and unused QR-generation dependency.
+  Updated payment settings, private storage, and Add money documentation.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `memory.txt`
+- `apps/api/.env.example`
+- `apps/api/package.json`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261227140000_part6_company_payment_qr/migration.sql`
+- `apps/api/src/routes/wallets.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.spec.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/index.css`
+- `package-lock.json`
+
+### Tests carried out and results
+
+- Wallet tests using the local MariaDB 12.3 test connection and a disposable migrated
+  database: PASS — 2 suites, 7 tests. Covered upload/replace, wrong and oversized files,
+  wrong password, member access denial, missing QR, authenticated image reads, retained
+  history/audit, invalid and duplicate UTRs, and prior-image access.
+- API and web TypeScript checks: PASS.
+- API and web production builds: PASS.
+- ESLint on changed API/web TypeScript files: PASS. Prettier checks: PASS.
+- Prisma schema formatting and `git diff --check`: PASS.
+- Browser inspection at a 390px viewport confirmed the payment settings page fits
+  without horizontal overflow; the Add money no-QR state showed the unavailable message
+  and disabled submit control.
+- Temporary web development server was stopped; port 3000 has no listener. No commit
+  or push was made.
+
+### Decisions
+
+- Kept QR history in append-only revision records and private files under
+  `QR_TOPUP_STORAGE_DIR/company-payment-qrs`; no new storage setting was introduced.
+- Used the existing QR storage directory, which must be configured as durable private
+  storage in production.
+
+### Pending
+
+- Admin must upload the actual company QR and payee details before members can add
+  money in a deployed environment.
+
+## 2026-12-27 — Mark footer logo as eager-loaded LCP image
+
+### Prompt provided
+
+> Reported React/Next.js browser console notices, including an LCP warning for the
+> imported logo image on `/admin`.
+
+### What was built/changed
+
+- Marked the footer logo's Next.js image as eager-loaded to follow the LCP warning's
+  recommendation.
+- Identified the React DevTools suggestion, microtask reordering notice, and HMR
+  connection message as development-runtime notices, not application errors.
+
+### Files changed
+
+- `apps/web/src/components/Footer.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web production build: PASS.
+- ESLint for the footer component: PASS.
+- Prettier check: PASS.
+- No development server was started for this change.
+
+### Decisions
+
+- Applied eager loading only to the footer logo identified by the console warning;
+  left other images and normal development notices unchanged.
+
+### Pending
+
+- None.
+
+## 2026-12-27 — Part 7 member library and protected access
+
+### Prompt provided
+
+> Build the member library for materials in every activated, non-refunded package;
+> grant access to the activated member, not the payer. Watermark eBooks with the
+> member's User ID, issue short-lived download links and signed expiring video
+> playback. Warn during the 24-hour refund period; on confirmation, record
+> `content_access` before issuing links. Check ownership on every request and use the
+> fake storage/video adapters. Test ownership, payer denial, cross-member IDs, expired
+> links, watermarks, warning/cancel, and record-before-link using the test database.
+
+### What was built/changed
+
+- Added the member library API and `/dashboard/library`, listing content from the
+  member's paid, activated, non-refunded package orders. Payer identity does not grant
+  entitlement.
+- Added a confirmation flow that does not write on warning/cancel. On confirmation,
+  an order-row lock protects the entitlement check and `content_access` insert; the
+  signed link is generated only after the transaction commits.
+- Added five-minute signed eBook download and video playback endpoints. Each request
+  verifies the signature, expiry, authenticated member, current package ownership,
+  and access record. eBook PDFs receive a visible User ID watermark and matching PDF
+  subject metadata.
+- Extended the development/test fake private-storage and video adapters to read the
+  private files. Added focused MariaDB integration coverage and documented library
+  routes/testing.
+- Adjusted the Part 5 content integration fixture to preserve and account for
+  pre-existing package assignments in the test database rather than assuming packages
+  start empty.
+
+### Files changed
+
+- `README.md`
+- `memory.txt`
+- `apps/api/package.json`
+- `apps/api/scripts/test-library-mariadb.mjs`
+- `apps/api/src/main.ts`
+- `apps/api/src/routes/content.integration.spec.ts`
+- `apps/api/src/routes/ebooks.ts`
+- `apps/api/src/routes/library.integration.spec.ts`
+- `apps/api/src/routes/library.ts`
+- `apps/api/src/services/content.ts`
+- `apps/api/src/services/library.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `package-lock.json`
+
+### Tests carried out and results
+
+- MariaDB 12.3 `learn2trades_test` Part 7 library integration: PASS — 4 tests for
+  recipient ownership, payer and other-member denial, refunded-order exclusion,
+  warning/cancel without access rows, access persistence, watermarked PDF, signed
+  playback, and expired links.
+- MariaDB content-management regression: PASS — 2 suites, 6 tests. Existing test
+  assignments were retained.
+- Repository Jest suite: PASS — 62 passed, 22 opt-in tests skipped.
+- API and web typechecks: PASS. API and web production builds: PASS.
+- ESLint on changed API/web source: PASS. Prettier and `git diff --check`: PASS.
+- Test HTTP server closed after completion. No development server was started; no
+  commit or push was made.
+
+### Decisions
+
+- Signed access links expire after five minutes and still require an authenticated
+  session for the activated member; the token alone does not grant access.
+- The first material access closes the refund opportunity for the entire order, so
+  other materials in that same order do not repeat the warning. Canceling the warning
+  leaves `content_access` unchanged.
+- Kept deployment adapters out of scope; the project continues to require real
+  private-storage and streaming-provider adapters before production content access.
+
+### Pending
+
+- Configure production private S3-compatible storage and a real video streaming
+  provider before enabling production content delivery.
+
+## 2026-12-27 — Root member library access
+
+### Prompt provided
+
+> Investigate why seeded root `LT0000001` sees no library materials. Check its level,
+> activation records, and package assignments before changing code. Root is Mastery
+> without an activation order and must see materials assigned across all packages,
+> without a refund warning or refund right. Do not create fake orders, bonuses, or
+> wallet entries. Preserve other members' ownership rules; test root and an activated
+> member against the test database; stop dev servers; do not commit or push.
+
+### What was built/changed
+
+- Confirmed `LT0000001` is active at level 4 with no orders. The library previously
+  listed only packages joined through paid activation orders, so this seeded root
+  could not pass the entitlement query.
+- Found actual package assignments in `learn2trades_test`: Starter has `TradeX`
+  (eBook), Intern has none, Explorer has `Text` (video), and Mastery has none.
+- Added a root-only library entitlement for active Mastery account `LT0000001` to list
+  all currently assigned package materials, with no activation date or refund warning.
+  Other accounts remain order-entitled.
+- Made `content_access.order_id` nullable so root downloads/playback can still be
+  audited without inventing an order. Root access is revalidated against current
+  package assignments and records do not create an order, bonus, wallet entry, or
+  refund right.
+- Added test coverage for root listing/access/watermark and an activated member's
+  restricted package access. Test-only Intern and Mastery materials are cleaned up
+  after the tests; no actual materials were fabricated or left assigned.
+- Updated README to document the root exception and the currently empty packages.
+
+### Files changed
+
+- `README.md`
+- `memory.txt`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261227184000_root_library_access/migration.sql`
+- `apps/api/src/services/library.ts`
+- `apps/api/src/routes/library.integration.spec.ts`
+- `apps/web/src/site-pages/ContentPages.tsx`
+
+### Tests carried out and results
+
+- MariaDB 12.3 `learn2trades_test` library integration: PASS — 5 tests, including
+  seeded root with no orders, order-less access record, no refund warning, no
+  synthetic order/bonus/wallet entry, and activated-member ownership.
+- MariaDB content regression: PASS — 2 suites, 6 tests.
+- Empty-database migrations: PASS — 26 tables and the new migration applied.
+- Repository Jest suite: PASS — 62 passed, 23 opt-in tests skipped.
+- API/web typechecks and production builds: PASS. Changed-source ESLint: PASS.
+- Prisma schema formatting, supported-file Prettier checks, and `git diff --check`:
+  PASS.
+- Stopped project web/API servers (ports 3000 and 4000); test HTTP server closed.
+  No commit or push was made.
+
+### Decisions
+
+- Root status is restricted to the seeded `LT0000001` identity at active Mastery
+  level; other level-4 members keep existing activation-based ownership.
+- Root access uses `content_access` with a null order reference. No fake business
+  transactions are created.
+- Root can see all material currently assigned across packages, but Intern and
+  Mastery currently have no assigned materials in the test database. Admins must
+  assign real content before those packages can display materials.
+
+### Pending
+
+- Assign real materials to Intern and Mastery if they should contain content.
+
+## 2026-12-27 — Custom library video player
+
+### Prompt provided
+
+> Replace the library's native video controls with play/pause, seeking, and volume
+> (mute plus slider); disable downloads, playback speed, picture-in-picture,
+> fullscreen, casting, and remote playback; block the context menu; renew expired
+> signed playback and resume at the same position; keep ownership and content access
+> rules. Add a configurable, semi-transparent Learn2TradeX watermark that moves
+> slowly, stays inside the video and never blocks controls. Show the logged-in
+> member's User ID next to the brand. Test on desktop and a 390px mobile screen,
+> stop dev servers, update memory, and do not commit or push.
+
+### What was built/changed
+
+- Added the inline custom video player, keyboard-accessible controls, iPhone volume
+  slider hiding, context-menu prevention, and signed-link expiry recovery that
+  restores playback position and play state.
+- Added a single-value watermark setting and animated, non-interactive overlay that
+  stays within the video stage.
+- Displayed the member User ID beside the brand and closed the refund warning after
+  confirmed access.
+- Allowed signed video responses to be embedded cross-origin by the configured
+  frontend while preserving credentialed CORS and the existing signed ownership
+  checks.
+
+### Files changed
+
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `apps/web/src/components/Navbar.tsx`
+- `apps/web/src/styles/index.css`
+- `apps/api/src/routes/ebooks.ts`
+- `apps/api/src/routes/library.integration.spec.ts`
+- `apps/web/next-env.d.ts` (updated by Next.js type generation)
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB library integration: PASS — 5 tests, including the video response security
+  header assertion.
+- API and web typechecks: PASS. Changed-source ESLint and Prettier: PASS. Web
+  production build: PASS.
+- Browser test with a mock member session and generated MP4 fixture: PASS — warning
+  shown before access, cancellation did not confirm access, and confirmation closed
+  the warning and displayed the player.
+- Browser controls: PASS — play/pause, keyboard seeking, volume slider and mute,
+  right-click suppression, disabled native controls/PiP/remote playback, and no
+  video download link.
+- Expired-link simulation: PASS — after HTTP 410, a fresh signed link was obtained,
+  playback resumed near the previous timestamp, and continued playing.
+- Desktop and 390px checks: PASS — watermark visible while paused and playing,
+  slowly moved within the video stage, remained non-interactive, and the player had
+  no horizontal overflow. iPhone user-agent check hid only the volume slider; mute
+  remained available.
+- Stopped web/API dev servers and verified ports 3000 and 4000 were no longer
+  listening. No commit or push.
+
+### Decisions
+
+- Kept the watermark text in one `LIBRARY_VIDEO_WATERMARK` constant.
+- Used credentialed CORS for video playback because the protected video route still
+  requires the member session; set the video response's CORP header to `cross-origin`
+  so Helmet's default same-origin policy does not block the configured frontend.
+
+### Pending
+
+- None.
+
+## 2026-12-27 — Part 8 referral bonuses
+
+### Prompt provided
+
+> Implement referral bonuses inside package activation: use the activated member's
+> sponsor regardless of payer; award Starter on each activation and the level-specific
+> bonuses when that member moves up; check active status and sponsor-level eligibility
+> at activation; permanently wash out ineligible awards; release eligible bonuses to
+> Withdraw after 24 hours through an idempotent, secret-protected cron endpoint; show
+> pending, available, and history. Test the sponsor/activation-level matrix, inactive
+> sponsors, washout, payer/sponsor separation, 24-hour release, repeat activation/job
+> calls, pending-money restrictions, and unauthorized cron access using the test DB.
+> Stop dev servers; do not commit or push.
+
+### What was built/changed
+
+- Implemented fixed paise awards in the existing activation transaction. Award
+  beneficiaries are the activated member's sponsors, not the payers; eligibility is
+  evaluated from sponsor status and level at activation. Self-referrals qualify using
+  the activated member's resulting active level.
+- Added immutable-ledger pending/washed-out entries and unique scheduled release jobs
+  for eligible awards. Due jobs atomically mark the ledger entry available, credit the
+  existing Withdraw wallet, append one idempotent wallet transaction, and complete the
+  job.
+- Added `POST /jobs/release-bonuses`, protected with a constant-time bearer-secret
+  check, and documented the required `CRON_SECRET`.
+- Added member-visible available/pending totals and referral bonus history, including
+  washed-out entries. Updated wallet/cron documentation. No schema migration was
+  needed; existing wallet, ledger, and job tables were reused.
+
+### Files changed
+
+- `README.md`
+- `apps/api/.env.example`
+- `apps/api/src/routes/jobs.ts`
+- `apps/api/src/services/wallet-bonus.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB 12.3 isolated wallet/referral integration: PASS — 10 tests, including all
+  four activation levels across sponsor levels 0–4, award amounts/statuses, inactive
+  sponsor washout, no retroactive washout payment, self-referral, payer/sponsor
+  separation, pending-money restrictions, 24-hour boundary, duplicate activation,
+  repeat release requests, and unauthorized cron requests. The harness created and
+  dropped its disposable test database.
+- Full Jest suite: PASS — 62 passed, 26 opt-in tests skipped.
+- API/web TypeScript checks and full shared/API/web production build: PASS.
+- Changed-source ESLint, Prettier, and `git diff --check`: PASS.
+- Verified ports 3000 and 4000 have no listening dev servers. No commit or push.
+
+### Decisions
+
+- Starter eligibility requires an active sponsor; the higher-level bonuses additionally
+  require the specified sponsor level. Only the bonus corresponding to the package
+  activated in that transaction is considered beyond Starter.
+- Release work is limited to 100 due jobs per cron request; repeated requests safely
+  continue processing due work without double-crediting.
+- The unrelated worktree edit to `prompt.txt` was left untouched.
+
+### Pending
+
+- Set a random `CRON_SECRET` of at least 32 characters in each deployed API environment
+  before configuring the cron scheduler.
+
+## 2026-12-27 — Release bonuses when refund rights end
+
+### Prompt provided
+
+> Change Part 8 bonus release: release each package's pending bonuses to the sponsor's
+> Withdraw wallet at the earliest of confirmed first eBook/video access, 24 hours after
+> activation, or activation of the next package. Access and upgrade releases must share
+> the transaction that closes the refund right and use the retry helper; retain the
+> cron for the 24-hour trigger. Release once only; never release washed-out or cancelled
+> bonuses; cancelling a warning changes nothing; access releases only that activation's
+> bonuses. Test each trigger, warning cancellation, double click, access/cron race,
+> both bonuses for an upgrade, and washed-out entries. Update project instructions,
+> README, and memory; use the test database, stop dev servers, and do not commit/push.
+
+### What was built/changed
+
+- Confirmed first content access now closes that package order's refund right and
+  releases only its pending ledger entries in the same retryable transaction. A
+  cancelled warning still returns without recording access, closing the right, or
+  releasing a bonus.
+- Activating a member's next package now closes the preceding package order and
+  releases that order's pending bonuses in the activation transaction. The new
+  activation's awards remain independently pending.
+- Unified event and cron payouts through an order/entry-scoped, status-guarded credit
+  path. Pending entries are credited once; washed-out and cancelled entries are never
+  credited. Retained the 24-hour cron fallback.
+- Documented the release triggers and transaction rule in project instructions and
+  README.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `apps/api/src/services/library.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/api/src/services/wallets.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB 12.3 isolated wallet/bonus integration: PASS — 16 tests, including the
+  24-hour cron trigger, next-package closure, confirmed eBook and video access,
+  cancelled warning, concurrent confirmation, per-activation scoping, access/cron
+  race, both Starter and Intern awards for an upgrade, and washed-out/cancelled awards.
+- MariaDB 12.3 library access regression on `learn2trades_test`: PASS — 5 tests.
+- Full Jest suite: PASS — 62 passed, 32 opt-in tests skipped.
+- API typecheck and shared/API/web production build: PASS. Changed-source ESLint,
+  Prettier, and `git diff --check`: PASS.
+- Verified ports 3000 and 4000 have no listening dev servers. No commit or push.
+
+### Decisions
+
+- Direct access release occurs only when a confirmation closes an open refund right;
+  the 24-hour scheduled release remains the fallback if it expires first.
+- Upgrade release is keyed to the exact prior order whose refund right is closed, so
+  neither other activations nor the new activation's pending bonuses are included.
+- The tagged `.env` was not opened or modified.
+
+### Pending
+
+- Configure the required cron secret and scheduler for deployment as noted in the
+  previous Part 8 memory entry.
+
+## 2026-12-27 — Part 9 package refunds
+
+### Prompt provided
+
+> Implement member-requested Part 9 refunds on `main`: only the activated member may
+> request a refund for their latest package within 24 hours and before package content
+> access; exclude `LT0000001`. Credit the activated member's Main wallet, even when
+> another member paid. Restore the previous level or make the member inactive after a
+> Starter refund; remove package access, cancel pending bonuses/jobs, issue a GST credit
+> note in the member's name, audit, notify the payer, and show refunds in admin. Never
+> issue gateway refunds or chargebacks; top-ups are never refundable. Use one retryable
+> transaction, test the listed eligibility, race, repeat, repurchase and reconciliation
+> cases against the test database, stop dev servers, do not commit/push, and update this
+> file.
+
+### What was built/changed
+
+- Added owner-scoped refund summary and request APIs, CSRF protection, required
+  idempotency keys, and an admin refund list. Eligibility checks require the activated
+  member, the latest active package, an open 24-hour window, and no content access;
+  root `LT0000001` is excluded.
+- Added a retryable all-or-nothing transaction that credits the activated member's Main
+  wallet, records an internal completed refund, rolls the member back (or inactivates a
+  Starter member), marks the order refunded, removes its access rows, cancels its
+  pending bonuses and release/invoice jobs, creates a GST credit-note record, and audits.
+- Payer e-mail is sent outside the transaction through a unique MariaDB job. Requests
+  attempt delivery after commit; failures remain retryable through the
+  secret-protected `POST /jobs/process-refund-notifications` endpoint.
+- Added member wallet confirmation/history UI showing that refunds are Main-wallet
+  credit, not cash, and an admin refund page. Updated project instructions and README.
+- The 24-hour bonus cron now locks its source order and closes an expired refund right
+  before releasing bonuses, serializing the cron with refund requests.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261227200000_part9_refunds/migration.sql`
+- `apps/api/src/main.ts`
+- `apps/api/src/routes/jobs.ts`
+- `apps/api/src/routes/refunds.ts`
+- `apps/api/src/services/refunds.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB 12.3 isolated wallet/refund integration: PASS — 24 tests, including member
+  and root eligibility, third-party and self-paid refunds, content/refund and
+  bonus/refund races, just-before/after expiry, duplicate requests, notification retry,
+  top-up rejection, repurchase, bonus/job cancellation, and wallet-ledger reconciliation.
+- MariaDB library regression: PASS — 5 tests.
+- MariaDB content regression: PASS — 4 tests; 2 opt-in tests skipped.
+- Full Jest: PASS — 62 passed; 40 opt-in tests skipped.
+- Shared/API/web typechecks and production build: PASS. Changed-source ESLint,
+  repository Prettier check, and `git diff --check`: PASS.
+- Full `npm run lint`: FAIL due to 43 existing unused-symbol errors in `html/js/`;
+  changed-source ESLint passes and those unrelated legacy files were not changed.
+- Verified ports 3000 and 4000 are clear. No commit or push.
+
+### Decisions
+
+- Followed the latest prompt's activated-member Main-wallet destination, superseding
+  the earlier payer-wallet wording in historical memory.
+- Internal refunds use the existing refund record with a nullable payment reference;
+  one refund per order and a stable idempotency key prevent duplicate credit. The
+  credit-note record snapshots recipient name, amount, GST rate and any available
+  original invoice reference, with a deterministic `CN-<orderId>` identifier.
+- Notification failures are explicitly shown as queued/failed and are retried by cron;
+  no gateway refund, cash payout, or top-up refund is created.
+- Existing edits in `old_prompt.txt` and `prompt.txt` were left untouched.
+
+### Pending
+
+- Configure a random `CRON_SECRET` of at least 32 characters and schedule both
+  `/jobs/release-bonuses` and `/jobs/process-refund-notifications` in the deployed API.
+
+## 2026-12-28 — Block refunds after qualifying sponsor bonuses
+
+### Prompt provided
+
+> Reject a refund if the member has a pending or released bonus, as a sponsor, that
+> they qualified for only because of the package being refunded: the level bonus for
+> that level, or any bonus earned because a Starter package made them active.
+> Washed-out bonuses do not count. Show this rule to the member before activation and
+> on the refund screen. Check it inside the refund transaction so a bonus created at
+> the same moment cannot slip through. Test the self-referral case.
+
+### What was built/changed
+
+- Added a nullable package-qualification reference to bonus ledger entries. Eligible
+  Starter awards point to the sponsor's paid Starter order; level awards point to the
+  paid order that reached their minimum sponsor level. The migration backfills existing
+  pending and available bonus rows when their qualifying package can be identified.
+- The refund transaction now rejects refunds with a pending or available sponsor bonus
+  tied to that exact package; washed-out and cancelled entries are excluded. Bonus
+  qualification reads the sponsor's current row under its existing transaction lock,
+  serializing concurrent awards and refunds.
+- Added member-facing warnings before activation and on the refund screen, and updated
+  the project instructions and README.
+- Added integration coverage for self-referral, pending/released/washed-out status,
+  level-specific bonuses, and a concurrent activation/refund race.
+
+### Files changed
+
+- `.github/copilot-instructions.md`
+- `README.md`
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20261228000000_refund_bonus_qualification/migration.sql`
+- `apps/api/src/services/wallet-bonus.ts`
+- `apps/api/src/services/refunds.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Isolated MariaDB 12.3 wallet/refund suite: PASS — 27 tests across 2 suites,
+  including the new bonus qualification and concurrency cases. The new migration
+  applied successfully to the isolated test database.
+- API and web typechecks: PASS.
+- Production build: PASS.
+- Changed-source ESLint, Prettier check, and `git diff --check`: PASS.
+- Confirmed development ports 3000 and 4000 are clear. No commit or push.
+
+### Decisions
+
+- A bonus records the sponsor package that made the specific eligibility threshold
+  true: Starter for activation-based STARTER awards, or the relevant level package for
+  INTERN, EXPLORER, and MASTERY awards. This allows a level-up refund to remain possible
+  when the member's lower Starter package still keeps them active.
+- Pending and available are both refund-blocking; washed-out and cancelled are not.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Member-requested Part 9 refunds
+
+### Prompt provided
+
+> Replace automatic refunds and the old flat fee with member refund requests and
+> admin decisions. Configure Starter/Intern/Explorer/Mastery fees at Rs. 99/199/499/999.
+> While a request is pending, hold access, upgrades, related bonuses, and matrix
+> placement. Admin acceptance credits package price less the fee to the activated
+> member's Withdraw wallet, returns their level, removes access, cancels pending
+> bonuses/jobs, issues a GST credit note, audits, and notifies the payer. Declines
+> require a reason, allow another request after two hours (with deadline extension
+> when needed), and are capped at three per activation. A fourth request can only be
+> accepted. Add the rules/fees to activation and refund screens, tests, docs, and
+> update memory. Do not commit or push.
+
+### What was built/changed
+
+- Added package-configured refund fees and activation-time fee snapshots, refund
+  request/decision persistence, and one-open-request-per-member enforcement.
+- Implemented refund eligibility, pending requests, admin accept/decline, required
+  decline reasons, retry wait/deadline extension, the three-decline cap, idempotent
+  acceptance, Withdraw-wallet net credit, access removal, previous-level restoration,
+  pending-bonus/job cancellation, GST credit notes, auditing, and payer notification
+  jobs.
+- Pending requests block the package's content access and upgrades and hold related
+  bonus release. Existing bonus release transactions serialize against refund
+  decisions; canceled/washed-out bonuses remain unreleasable.
+- Displayed refund fees and the wallet-credit/no-cash rule before activation and on
+  the refund screen; added the admin queue and decision controls. Inactive members
+  can log in and request withdrawal after a Starter refund.
+- Updated project instructions and README. Matrix placement is not implemented in
+  this repository; its pending-refund hold is documented for when placement exists.
+
+### Files changed
+
+- `.github/copilot-instructions.md`, `README.md`, `memory.txt`
+- `apps/api/prisma/schema.prisma`, `apps/api/prisma/seed.ts`
+- `apps/api/prisma/migrations/20261227200000_part9_refunds/migration.sql`
+- `apps/api/prisma/migrations/20261228000000_refund_bonus_qualification/migration.sql`
+- `apps/api/prisma/migrations/20261229000000_part9_refund_requests/migration.sql`
+- `apps/api/scripts/test-wallets-mariadb.cjs`
+- `apps/api/src/main.ts`, `apps/api/src/routes/auth.ts`, `apps/api/src/routes/jobs.ts`,
+  `apps/api/src/routes/refunds.ts`
+- `apps/api/src/services/auth.integration.spec.ts`, `apps/api/src/services/library.ts`,
+  `apps/api/src/services/refunds.ts`, `apps/api/src/services/wallet-bonus.ts`,
+  `apps/api/src/services/wallets.integration.spec.ts`, `apps/api/src/services/wallets.ts`
+- `apps/web/src/App.tsx`, `apps/web/src/site-pages/AccountPages.tsx`,
+  `apps/web/src/site-pages/WalletPages.tsx`
+
+### Tests carried out and results
+
+- MariaDB wallet/refund integration: PASS — 25 passed; 15 superseded legacy tests
+  skipped. Includes each package fee, accept/decline, decline/retry limits,
+  access and upgrade holds, bonus release/refund serialization, self-referral,
+  inactive-member withdrawal, and ledger reconciliation. Migration applied to the
+  test database.
+- MariaDB auth integration: PASS — 13 passed.
+- Full Jest: PASS — 62 passed; 57 opt-in/skipped tests.
+- Production build: PASS. Changed-source ESLint, repository Prettier check, and
+  `git diff --check`: PASS.
+- Development ports 3000 and 4000 are clear. No commit or push.
+
+### Decisions
+
+- Fees are package configuration in paise and are snapshotted on activation; credits
+  are package price less fee to the activated member's Withdraw wallet, irrespective
+  of payer.
+- A decline's two-hour retry period extends the refund deadline by two hours only
+  when the existing deadline would end before the retry period ends.
+- No matrix placement flow exists to gate yet; placement must check the pending
+  refund hold when implemented.
+
+### Pending
+
+- Implement matrix placement gating when the placement flow is added.
+- Configure the deployment's `CRON_SECRET` and schedule bonus-release and
+  refund-notification jobs.
+
+## 2026-12-28 — Review superseded wallet/refund tests
+
+### Prompt provided
+
+> Review the 15 skipped "superseded" wallet/refund tests. For each, say which new
+> test covers the same rule. Rewrite tests that still apply, delete only obsolete
+> tests, rerun, update this memory, and do not commit or push.
+
+### What was built/changed
+
+- Removed the 15-test `describe.skip` automatic-refund suite after accounting for
+  every test's rule. Rewrote applicable cases for the request/decision flow and
+  mapped all 15 old tests to active coverage below.
+- Added third-party and self-paid acceptance checks, repeat purchase after refund,
+  sponsor-award/release/request races, latest-package and other eligibility
+  rejections, duplicate request idempotency, and content-access/refund serialization.
+- Extended the qualifying-bonus test to show only AVAILABLE blocks; WASHED_OUT and
+  CANCELLED do not. Added a level-up case that cancels only the bonus qualified by
+  the refunded sponsor upgrade.
+- Fixed the content-access/refund race found by the rewritten test: content access
+  now locks the member row before package orders (matching refund request lock
+  order) and checks for pending refunds with a locking read.
+
+### Files changed
+
+- `apps/api/src/services/library.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB wallet/refund integration: PASS — 34 passed, 0 skipped.
+- Full Jest: PASS — 62 passed; 51 skipped by the existing opt-in suite configuration.
+- Shared/API/web typechecks: PASS. Changed-source ESLint, repository Prettier check,
+  and `git diff --check`: PASS.
+- An initial integration run exposed the concurrent access/refund race; after the
+  locking fix, the complete wallet/refund suite passed.
+- No development servers were started. No commit or push.
+
+### Decisions
+
+- Old test → active replacement coverage:
+  1. Third-party-paid Starter refund/credit note → `accepts a third-party-paid Starter
+     refund with a credit note and cancels its pending bonus`, plus the package-fee
+     and payer-notification tests.
+  2. Self-paid refund/re-purchase → `allows a self-paid member to buy Starter again
+     after an accepted refund`.
+  3. Pending self-referral bonuses/jobs → `keeps a pending request active, blocks
+     content and upgrades, and holds both related bonuses`.
+  4. Washed-out/cancelled bonuses → `blocks only available qualifying bonuses, while
+     washed-out and cancelled awards do not block`.
+  5. Available bonus after transfer/withdrawal reservation → that same qualifying-
+     bonus test.
+  6. Due but unprocessed qualifying bonus → `releases a due qualifying bonus before
+     rejecting a request when cron has not run`.
+  7. Sponsor bonus release/refund race → `serializes a sponsor refund request against
+     release of its qualifying bonus`.
+  8. Pending level bonus after sponsor upgrade refund → `cancels a pending level bonus
+     qualified by the refunded sponsor upgrade only`.
+  9. Concurrent sponsor bonus award → `cancels a concurrent sponsor award when its
+     qualifying package refund is accepted`.
+  10. Wrong requester, content access, root, expiry, old package, and top-up → `rejects
+      requests by another member, after content access, for the root, for old packages,
+      and for top-ups`, plus the deadline-boundary test.
+  11. Before/after 24-hour boundary → `accepts requests just before the deadline and
+      rejects those just after it`.
+  12. Duplicate requests/one credit → `serializes concurrent duplicate requests and
+      repeated acceptance to one credit`.
+  13. Content access/refund race → `serializes a refund request against confirmed
+      package access`.
+  14. 24-hour release/refund race → `serializes a member refund request against the
+      package's 24-hour bonus release`.
+  15. Secret-protected payer notification retry → `notifies the payer after
+      acceptance and retries a failed notification through cron`.
+- The prior tests' automatic completion, full-price Main-wallet credit, and
+  request-time notification expectations were obsolete; the business rules they
+  covered were retained in request/accept-flow tests where still applicable.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Run MariaDB integration suites
+
+### Prompt provided
+
+> Run the MariaDB library, bonus, content and auth integration tests against the
+> test database, with none skipped. Fix any failure, report pass or fail, stop dev
+> servers, do not commit or push, and update this file.
+
+### What was built/changed
+
+- No application code changes. Ran the library, wallet/referral bonus, content, and
+  authentication MariaDB integration suites with their integration gates enabled.
+- The wallet/bonus harness validated the local MariaDB 12.3 test target and ran its
+  migration-backed isolated test database. Content integration ran with
+  `RUN_MARIADB_CONTENT=1`; library and auth harnesses enabled their gates.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB library: PASS — 5 passed, 0 skipped.
+- MariaDB bonus/wallet: PASS — 34 passed, 0 skipped.
+- MariaDB content: PASS — 6 passed, 0 skipped.
+- MariaDB auth: PASS — 13 passed, 0 skipped.
+- Total: 58 passed, 0 skipped. Test-owned servers closed; ports 3000 and 4000
+  verified clear. No commit or push.
+
+### Decisions
+
+- Used the repository's existing MariaDB harnesses. The bonus harness creates a
+  temporary test database from the validated local `learn2trades_test` target so
+  integration runs do not contaminate the shared test data.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Complete Part 10 matrix placement and tree views
+
+### Prompt provided
+
+> Implement Part 10 placement and member/admin tree views on `main`; mark Part 9
+> DONE with its current refund flow in `prompt.txt`. Add correctly gated and
+> ordered Tier 1-4 placements, retryable secret-protected cron, member/admin
+> lazy-loaded tree views, queue-hold visibility, and safe sample test data with
+> cleanup. Test refund timing/holds, order, spillover/upline fallback, concurrency,
+> repeated/unauthorized cron, 10,000 members, all tree tabs and access rules,
+> sample-data guards, and no matrix bonus. Use the test DB; report results, stop
+> dev servers, do not commit/push, and update this journal.
+
+### What was built/changed
+
+- Implemented serialized, retryable matrix placement in activation order. Enforced
+  the 24-hour minimum, pending/re-request holds, accepted-refund skipping, Tier 1
+  sponsor/upline BFS, and company-wide heap positions for Tiers 2-4. No matrix
+  bonus calculation was added.
+- Added protected placement cron and member/admin tree APIs; created the
+  server-protected `/admin/matrix-tree` page with four tiers, lazy loading,
+  search/highlighting, empty slots, counts/depth, expand/collapse, zoom/pan, and
+  admin queue-hold details.
+- Added guarded sample account creation and cleanup using production placement
+  logic and test timestamps. Updated `prompt.txt` to mark Part 9 and Part 10 DONE
+  and record the current refund flow; updated project docs.
+
+### Files changed
+
+- `memory.txt`, `prompt.txt`, `README.md`, `.github/copilot-instructions.md`
+- `apps/api/package.json`, `apps/api/prisma/schema.prisma`,
+  `apps/api/prisma/migrations/20261230000000_part10_matrix_indexes/migration.sql`
+- `apps/api/src/main.ts`, `apps/api/src/routes/jobs.ts`,
+  `apps/api/src/routes/matrix.ts`, `apps/api/src/services/matrix.ts`,
+  `apps/api/src/services/matrix.spec.ts`,
+  `apps/api/src/services/matrix.integration.spec.ts`,
+  `apps/api/src/services/matrix-test-data-guard.ts`
+- `apps/api/scripts/matrix-test-data.ts`,
+  `apps/api/scripts/test-matrix-mariadb.cjs`
+- `apps/web/next-env.d.ts`, `apps/web/app/admin/matrix-tree/page.tsx`,
+  `apps/web/app/admin/matrix-tree/ClientPage.tsx`, `apps/web/src/App.tsx`,
+  `apps/web/src/site-pages/AccountPages.tsx`,
+  `apps/web/src/site-pages/MatrixTreePages.tsx`, `apps/web/src/styles/index.css`
+
+### Tests carried out and results
+
+- Matrix MariaDB/unit suites: PASS — 3 tests, including 10,000-member placement,
+  refund holds/timing, queue ordering, authorization, repeated/concurrent cron,
+  and sample data create/cleanup.
+- Non-test database refusal for sample-data script: PASS.
+- Full Jest: PASS — 63 passed, 53 skipped by existing opt-in configuration.
+- Shared/API/web typechecks and full production build: PASS.
+- Changed-source ESLint, Prettier check, and `git diff --check`: PASS.
+- Root lint remains known to fail on 43 unused-variable errors in untouched
+  legacy `html/js/*` files.
+- Ports 3000/4000 clear; no dev servers left running. No commit or push.
+
+### Decisions
+
+- Reused the existing matrix node model and retryable transaction helper; added
+  only the activation-queue index.
+- Retained the generated Next route-type reference in `apps/web/next-env.d.ts`.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Provide Part 10 sample-data commands
+
+### Prompt provided
+
+> Give the PowerShell commands to create and later clean up the Part 10 sample
+> members on `learn2trades_test`. Do not run them. Update this memory file.
+
+### What was built/changed
+
+- Provided the repo-root commands to create the default 30 sample members and
+  later remove the marked sample accounts. Neither command was run.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- No tests run; this was a command-only request and the commands were not run.
+
+### Decisions
+
+- Used the existing `matrix:test-data` npm script. It reads `apps/api/.env` and
+  validates that the connected database is test-only before creating or cleaning
+  sample data.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Expand and resize matrix tree view
+
+### Prompt provided
+
+> The matrix tree is clipped in a narrow, short container. Resize it to the
+> marked area, show the full tree already expanded without requiring Expand,
+> and allow unrestricted zoom in/out and panning to view User IDs.
+
+### What was built/changed
+
+- Expanded the matrix workspace to nearly the full viewport width and allocated
+  more of the available viewport height to the tree canvas, including mobile
+  layout adjustments.
+- Trees of up to 1,000 members now load all levels and start expanded. Larger
+  trees remain level-loaded on demand. Existing expand/collapse and pan controls
+  remain available.
+- Removed fixed 50%-200% zoom limits from buttons and Ctrl+wheel. Zoom changes
+  multiplicatively without a practical fixed range and protects against invalid
+  numeric overflow/underflow.
+
+### Files changed
+
+- `apps/web/src/site-pages/MatrixTreePages.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web typecheck: PASS.
+- Production web build: PASS; `/admin/matrix-tree` remains server-rendered on
+  demand.
+- Changed-source ESLint, repository Prettier check, and `git diff --check`: PASS.
+- No development server was started by this task. Final inspection found existing
+  Next.js and API Node processes listening on ports 3000 and 4000; they were not
+  started or stopped by this task and were left untouched.
+
+### Decisions
+
+- Preserved level-on-demand loading for trees over 1,000 members per the Part 10
+  large-tree requirement. For smaller trees, fetch levels in batches of eight
+  and expand them immediately.
+- Zoom is unbounded within finite positive JavaScript transform values; prevent
+  only invalid numeric overflow/underflow.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Surface matrix API load errors
+
+### Prompt provided
+
+> The matrix tree page displays “Unable to load matrix data.”
+
+### What was built/changed
+
+- Fixed matrix API error parsing to read the API's standard nested `error.message`
+  response and include its `requestId` when available, rather than hiding it behind
+  the generic matrix-load message.
+- Confirmed the local admin matrix endpoint is mounted. An unauthenticated direct
+  request returned the expected 401, so it did not reproduce the authenticated
+  browser failure.
+
+### Files changed
+
+- `apps/web/src/site-pages/MatrixTreePages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web typecheck: PASS.
+- Production web build: PASS.
+- Changed-source ESLint, Prettier, and `git diff --check`: PASS.
+- The integrated browser had no signed-in session; the logged-in page's actual
+  API response could not be inspected.
+- After approval, restarted the existing local dev process tree. API health
+  returned 200; an unauthenticated admin-matrix request returned the expected
+  401. Both services are listening on ports 3000/4000.
+
+### Decisions
+
+- Surface the backend's explicit error rather than guessing at an authentication
+  or database cause without the authenticated request result.
+- Restarted only after user approval. The first page request raced API startup
+  and failed; the API subsequently became healthy.
+
+### Pending
+
+- Reload the matrix page in the signed-in browser; if it still fails, inspect
+  the now-visible API message and request ID to identify the authenticated
+  request's underlying error.
+
+## 2026-12-28 — Recover local development servers
+
+### Prompt provided
+
+> Check the terminal; I cannot start the server.
+
+### What was built/changed
+
+- No application code changes. The previous root `npm run dev` shell had been
+  stopped, leaving the API unavailable and an orphaned Next.js listener on port
+  3000 that accepted connections but timed out on requests.
+- Stopped the specific stale Next.js process tree, then started the API and web
+  workspaces separately.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- API dev terminal: Prisma Client generated, Nest compilation found 0 errors,
+  and API started successfully.
+- `GET http://localhost:4000/api/health`: PASS — 200.
+- `GET http://localhost:3000/login`: PASS — 200.
+- Browser reports Service online; ports 3000 and 4000 are listening.
+
+### Decisions
+
+- Left both restarted dev servers running in their respective attached sessions.
+- Did not modify code or terminate any process outside the identified stale
+  Learn2Trades server processes.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Restore the interrupted local dev session
+
+### Prompt provided
+
+> Check the terminal; I cannot start the server.
+
+### What was built/changed
+
+- The root dev shell had been stopped, which also stopped the API. Its orphaned
+  Next.js child was still bound to port 3000 but timed out on page requests.
+- Replaced the stale Next.js process tree and started the web and API workspaces
+  in separate attached sessions. No application code changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- API compiler: PASS — 0 TypeScript errors; Nest started.
+- `GET /api/health`: PASS — 200.
+- `GET /login`: PASS — 200.
+- Browser status: Service online. Both ports 3000 and 4000 are listening.
+
+### Decisions
+
+- Kept both workspace dev sessions running so the app remains available.
+- Unauthenticated protected API probes return the expected 401; no credentials
+  were used for diagnostics.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Fix matrix tree level serialization
+
+### Prompt provided
+
+> The matrix tree endpoint displays an internal server error with a request ID.
+
+### What was built/changed
+
+- Reproduced the 500 on the protected matrix level endpoint. MariaDB returns
+  `sequence_no` from the raw query as a JavaScript `bigint`; Express JSON
+  serialization rejects BigInt values.
+- Convert raw matrix-level `sequenceNo` values to numbers before returning the
+  response. Added a protected-route regression assertion for JSON-safe root
+  position and depth.
+
+### Files changed
+
+- `apps/api/src/services/matrix.ts`
+- `apps/api/src/services/matrix.integration.spec.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- MariaDB matrix unit/integration suites: PASS — 3 tests, including the new level
+  endpoint serialization assertion.
+- API typecheck: PASS.
+- Changed-source ESLint, Prettier, and `git diff --check`: PASS.
+- Live test-database admin request: summary returned 200; every Tier 1 level
+  (depths 0-8) returned 200 with JSON node data.
+
+### Decisions
+
+- Convert to JavaScript `number`; matrix positions are bounded by the schema's
+  unsigned integer range, which is exactly representable.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Assess tree visualization reference
+
+### Prompt provided
+
+> Check `https://master.globalq.io/admin/full-tree-prototype`; first say whether
+> this tree design and zoom behavior is possible. Do not touch code.
+
+### What was built/changed
+
+- No application code changes. Checked the reference page; it describes drag to
+  pan and scroll to zoom. The fetched page showed its loading state and zero
+  nodes, so its populated visual layout could not be inspected.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- No code tests run; no application code was changed.
+
+### Decisions
+
+- Confirmed the interaction is feasible with the current tree view and existing
+  pan/zoom structure; wait for an implementation request before changing code.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Explain full-page matrix tree layout
+
+### Prompt provided
+
+> Explain whether the matrix tree can use the full page like the reference and
+> make the member ID node containers smaller.
+
+### What was built/changed
+
+- No application code changes. Explained a full-viewport tree workspace with a
+  compact toolbar and smaller member cards while retaining readable User IDs and
+  position numbers.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- No tests run; this was an explanation request.
+
+### Decisions
+
+- Recommended sizing the canvas to fill the area beneath a compact toolbar and
+  reducing node card width/padding rather than hiding member identifiers.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Make matrix tree full-screen
+
+### Prompt provided
+
+> Make the matrix tree fill the full page like the reference, remove the
+> unnecessary matrix container, and remove the horizontal lines marked in the
+> screenshot.
+
+### What was built/changed
+
+- Made the admin and member matrix routes dedicated full-viewport pages; hid
+  the site navbar, footer, and health badge on those routes. The tree canvas now
+  fills the remaining page beneath a compact heading and toolbar.
+- Removed the card frame and long horizontal branch connector lines. Kept the
+  vertical parent connectors, reduced member cards to 116px (108px on mobile),
+  and made normal wheel scrolling zoom the tree.
+- Fixed invalid nested `<li>` markup in expanded trees after the dev server
+  surfaced a hydration warning.
+
+### Files changed
+
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/MatrixTreePages.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web typecheck: PASS.
+- Changed-source ESLint, Prettier, and `git diff --check`: PASS.
+- Next.js dev server hot-compiled the changes; web route returned 200. API health
+  returned 200.
+- Authenticated visual verification could not be completed: the browser page had
+  no signed-in session and the mocked API requests returned 401/403.
+- A production build was not run while the development server was active.
+
+### Decisions
+
+- Apply the full-screen layout to both admin and member tree routes.
+- Keep node User IDs and position labels visible; remove only horizontal
+  connectors, not the vertical parent-to-child stems.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Add white matrix placement connectors
+
+### Prompt provided
+
+> Match the second screenshot: draw white lines that connect each parent
+> placement card to its child placement cards.
+
+### What was built/changed
+
+- Added an SVG connector overlay that measures rendered parent and child card
+  positions and draws straight white diagonal lines between their edges.
+- Connector geometry updates when the tree expands, collapses, loads more nodes,
+  or resizes; panning and zooming carry the lines with the tree.
+- Removed the old thin vertical-only connector stems.
+
+### Files changed
+
+- `apps/web/src/site-pages/MatrixTreePages.tsx`
+- `apps/web/src/styles/index.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web TypeScript check: PASS.
+- ESLint on the changed component: PASS.
+- Prettier check and `git diff --check`: PASS.
+- Next.js dev server compiled the update.
+- Could not visually verify populated connectors: the shared browser page has no
+  authenticated session and remains at “Loading matrix tree…”.
+
+### Decisions
+
+- Draw one straight white line from each parent card's bottom center to each
+  placed child's top center, matching the reference; empty slots have no line.
+
+### Pending
+
+- None.
+
+## 2026-12-28 — Explain LT8057489 matrix queue hold
+
+### Prompt provided
+
+> LT8057489 is active and has downloaded an eBook but is held from the matrix
+> tree. Check why and explain; do not change code without approval.
+
+### What was built/changed
+
+- No application code changed. Read the queue-hold calculation, content-access
+  handling, placement processor, and integration test.
+- Explained that content access closes the refund right, but the explicit Part
+  10 rule still enforces a 24-hour minimum placement age. Placement then runs
+  through the cron endpoint.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- No tests run; read-only investigation.
+
+### Decisions
+
+- Do not change the 24-hour minimum without user approval because the existing
+  Part 10 requirement says placement must never occur before 24 hours.
+
+### Pending
+
+- Exact persisted activation/access/refund timestamps were not available from
+  the screenshot alone; the shown resume time is consistent with the 24-hour
+  minimum if activation occurred at 2:21 am on 28 Dec 2026.
+
+## 2026-12-28 — Replace refund and matrix placement rules
+
+### Prompt provided
+
+> Make only Starter refundable; release higher-tier bonuses immediately; place
+> tiers 2-4 at activation and Tier 1 as soon as the Starter refund right ends,
+> with sponsor-first placement and no queue blocking. Update screens,
+> instructions, README, prompt.txt, and tests, including Raja-before-Kumar.
+
+### What was built/changed
+
+- Enforced Starter-only refund requests, acceptance/decline rules, Rs. 99 fee
+  snapshot, and zero refund fees for Intern, Explorer, and Mastery. Before the
+  configuration change, the test database had zero open non-Starter refund
+  requests and zero pending bonuses sourced by or qualified through levels 2-4.
+- Released eligible bonuses immediately for non-Starter activations, including
+  the Starter bonus on upgrades. Kept Starter bonus release tied to the end of
+  the refund right.
+- Changed Tier 1 placement to run on refund-right-ending transactions and retry
+  through cron; eligible sponsors place first, held members do not block
+  others, and refunded sponsors are bypassed to the nearest placed upline.
+  Tiers 2-4 place immediately on activation. Existing nodes remain unchanged.
+- Updated refund and placement UI messaging, rules documentation, package
+  configuration, and tests. Fixed the Raja-before-Kumar placement case and
+  removed unused local variables identified by lint.
+
+### Files changed
+
+- `.github/copilot-instructions.md`, `README.md`, `prompt.txt`, `memory.txt`
+- API: `apps/api/package.json`, `apps/api/prisma/schema.prisma`,
+  `apps/api/prisma/seed.ts`,
+  `apps/api/prisma/migrations/20261230000000_part10_matrix_indexes/`,
+  `apps/api/prisma/migrations/20261231000000_starter_only_refunds/`,
+  `apps/api/scripts/matrix-test-data.ts`,
+  `apps/api/scripts/test-matrix-mariadb.cjs`,
+  `apps/api/scripts/test-wallets-mariadb.cjs`, `apps/api/src/main.ts`,
+  `apps/api/src/routes/jobs.ts`, `apps/api/src/routes/library.integration.spec.ts`,
+  `apps/api/src/routes/matrix.ts`, `apps/api/src/services/library.ts`,
+  `apps/api/src/services/matrix-test-data-guard.ts`,
+  `apps/api/src/services/matrix.integration.spec.ts`,
+  `apps/api/src/services/matrix.spec.ts`, `apps/api/src/services/matrix.ts`,
+  `apps/api/src/services/refunds.ts`, `apps/api/src/services/wallet-bonus.ts`,
+  `apps/api/src/services/wallets.integration.spec.ts`,
+  `apps/api/src/services/wallets.ts`
+- Web: `apps/web/next-env.d.ts`, `apps/web/app/admin/`,
+  `apps/web/src/App.tsx`, `apps/web/src/site-pages/AccountPages.tsx`,
+  `apps/web/src/site-pages/ContentPages.tsx`,
+  `apps/web/src/site-pages/MatrixTreePages.tsx`,
+  `apps/web/src/site-pages/WalletPages.tsx`, `apps/web/src/styles/index.css`
+
+### Tests carried out and results
+
+- MariaDB wallet suite: PASS, 34 tests.
+- MariaDB matrix suite: PASS, 3 tests; generated and cleaned 30 sample
+  accounts.
+- MariaDB library suite: PASS, 5 tests.
+- MariaDB content checks: PASS, 4 tests; 2 tests skipped by the configured
+  suite.
+- Shared, API, web, and Prisma seed typechecks: PASS.
+- Changed-source ESLint, repository Prettier check, and `git diff --check`:
+  PASS.
+- Full repository lint: FAIL only on 43 existing unused-variable errors in
+  `html/js`; the three errors in changed matrix code were fixed.
+- Prisma generation initially encountered a Windows file lock while dev
+  servers were running; after stopping the API and web dev servers, generation
+  and all typechecks passed. Confirmed no project dev-server processes remain.
+
+### Decisions
+
+- Apply the user's replacement rules where they conflict with earlier Part 9
+  and Part 10 requirements. Do not change already placed nodes or add matrix
+  bonus logic.
+- Keep historical order refund snapshots unchanged; the migration changes the
+  configured fees for future activations.
+
+### Pending
+
+- No pending items for this task. The repository-wide lint remains blocked by
+  the unrelated legacy `html/js` unused-variable errors. No commit or push was
+  made.
+
+## 2026-12-28 — Run full tests, auth integration, and production build
+
+### Prompt provided
+
+> Explain the two skipped content tests and run them unless obsolete. Run full
+> Jest, auth integration tests, and the production build against the test setup.
+> Fix failures, report pass or fail, stop dev servers, and do not commit/push.
+
+### What was built/changed
+
+- The two skipped tests were not obsolete: they are the MariaDB-backed content
+  integration cases in `content.integration.spec.ts`, guarded by
+  `RUN_MARIADB_CONTENT=1`. One exercises invalid/oversized/non-admin uploads;
+  the other exercises package assignments and member purchase/material access.
+- Ran those tests with the explicit integration flag against the guarded local
+  `learn2trades_test` MariaDB 12.3 database. No code changes were needed.
+- Ran the complete Jest suite, MariaDB auth integration, auth migration against
+  a temporary empty database, and the production build.
+
+### Files changed
+
+- `memory.txt` only for this task.
+
+### Tests carried out and results
+
+- Content unit + MariaDB integration (`RUN_MARIADB_CONTENT=1`): PASS, 6/6;
+  the two previously skipped integration tests ran.
+- MariaDB authentication integration: PASS, 13/13.
+- Empty-database auth migration test: PASS; 27 tables created and
+  `admins.totp_last_counter` verified.
+- Full Jest: PASS, 14 suites passed and 7 gated suites skipped; 63 tests passed
+  and 53 gated tests skipped.
+- Production build (`npm run build`, shared + API + web): PASS.
+- `git diff --check`: PASS. Confirmed no project dev-server processes remain.
+
+### Decisions
+
+- Keep the integration suites opt-in in the full Jest run; their guards prevent
+  ordinary unit-test runs from silently mutating the test database. Run
+  requested content and auth integrations explicitly with their safe guards.
+
+### Pending
+
+- None. No commit or push was made.
+
+## 2026-12-28 — Review HTML dashboard design
+
+### Prompt provided
+
+> Analyse every member dashboard design page in `html/` in a browser at desktop
+> and 390px widths. Produce `docs/dashboard-design-report.md` with page
+> inventory, navigation and flow, design, route/API mapping, gaps, rule
+> conflicts, sample data, and questions. Capture each page at both sizes.
+> Report only; do not change code or files other than the report and memory.
+> Do not commit or push.
+
+### What was built/changed
+
+- Reviewed all 15 static HTML pages in a browser at 1440×1000 and 390×844.
+- Wrote the requested design report, documenting each page's purpose, sections,
+  controls/forms, tables, dialogs, empty states, navigation, visual behavior,
+  route/API correspondence, gaps, rule conflicts, sample data, and open
+  product questions.
+- Captured and verified 30 screenshots (one desktop and one mobile image per
+  page). All screenshots have the requested pixel dimensions.
+- No application code was changed.
+
+### Files changed
+
+- `docs/dashboard-design-report.md`
+- `docs/design-screenshots/` — 30 PNG screenshots
+- `memory.txt`
+
+### Tests carried out and results
+
+- Browser-loaded all 15 pages at both viewport sizes; each returned HTTP 200.
+- Verified all 30 screenshot files exist and have dimensions 1440×1000 or
+  390×844 as named.
+- Confirmed every screenshot link in the report resolves to a file.
+- Report has no trailing whitespace; `git diff --check` passed.
+- Stopped the local preview server and confirmed port 8765 is clear. Removed
+  only task-specific temporary browser profiles.
+- No automated application tests were run because this was a report-only task.
+
+### Decisions
+
+- Kept the work limited to the requested report, screenshot deliverables, and
+  this memory entry. Existing untracked HTML files and unrelated worktree
+  content were left untouched.
+- Recorded unresolved product decisions as questions in the report rather than
+  guessing.
+
+### Pending
+
+- Product-owner answers to the report's navigation, brand/sample-data,
+  bonus-copy, and support-flow questions. No commit or push was made.
+
+## 2026-12-28 — Part 11A member dashboard
+
+### Prompt provided
+
+> Rebuild the member dashboard in Next.js to match the supplied HTML design,
+> connect the screens to real member and wallet data, add a direct-referrals API,
+> preserve the 50% banner, four tier pages and five progress bars, and keep the
+> support chat screen. Do not edit `html/` or change business rules. Test desktop
+> and 390px layouts, data access, and the production build. Do not commit or push.
+
+### What was built/changed
+
+- Added the member-only dashboard route shell and ordered bottom menu: Home,
+  Teams, Dashboard, Wallet, Profile. Implemented the member home with authenticated
+  identity, active-only referral links, owned packages and next upgrade.
+- Added a server-scoped direct-referrals endpoint with name/User ID search and a
+  responsive empty state. Added profile, package/document history, password,
+  help and support screens. Reused the existing wallet flows for top-ups,
+  activation/upgrades, Withdraw-to-Main transfers, withdrawal requests and
+  Starter-only refund requests/status.
+- Added authenticated API handling for self-only profile/history and password
+  changes; password changes verify the current password and revoke sessions.
+- Copied the design's Roboto fonts, SVG icons and promotion art into public
+  assets; corrected font URLs and updated the video watermark to Learn 2 Trades.
+- Added a guarded MariaDB member integration runner that accepts only the local
+  `learn2trades_test` database and runs against a disposable database.
+- Left `html/` unchanged. The prior design report, screenshots, and untracked
+  `html/sign-in.html` / `html/sign-up.html` were preserved.
+
+### Files changed
+
+- `apps/api/package.json`, `apps/api/src/main.ts`
+- `apps/api/src/routes/member.ts`,
+  `apps/api/src/routes/member.integration.spec.ts`,
+  `apps/api/scripts/test-member-mariadb.cjs`
+- `apps/web/app/layout.tsx`, `apps/web/src/App.tsx`,
+  `apps/web/src/site-pages/MemberPages.tsx`,
+  `apps/web/src/site-pages/ContentPages.tsx`,
+  `apps/web/src/styles/tokens.css`,
+  `apps/web/src/styles/member-dashboard.css`
+- `apps/web/public/assets/icons/`, `apps/web/public/assets/images/`,
+  `apps/web/public/fonts/`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web production build (`npm run build -w @learn2trades/web`): PASS.
+- Web TypeScript check (included in the production build): PASS.
+- API typecheck: PASS.
+- Guarded MariaDB member API suite: PASS, 4/4 tests, including member data
+  isolation, direct-referral search, invoice/credit-note scoping, CSRF, password
+  verification, and session revocation.
+- Browser smoke checks with isolated mocked API responses: all member routes
+  checked at 1440px and 390px; no horizontal overflow or runtime alerts.
+  Verified the five tier progress bars, team empty state, wallet screens, and
+  logout confirmation.
+- `git diff --check`: PASS. Stopped the preview server and verified ports 3000
+  and 4000 are clear. No commit or push was made.
+
+### Decisions
+
+- Kept the requested 50% banner and five repeated `58` progress displays as
+  design-only presentation; no matrix bonus values or calculations were added.
+- Did not show fake support messages. The support screen has an empty state and
+  explicitly reports that chat sending and file uploads are not connected.
+- Displayed issued invoice and credit-note numbers and amounts from the
+  authenticated member's API response; did not invent document-download routes.
+- Used only browser-local mocked responses for visual checks; no mock data was
+  added to the application or test database.
+
+### Pending
+
+- Support messaging, attachment uploads, and Email Us need a configured support
+  service/contact before they can send anything. Invoice/credit-note download
+  links need a document endpoint if downloadable files are required. No commit
+  or push was made.
+
+## Part 11B: Remaining design pages and KYC
+
+### Prompt provided
+
+Implement the remaining member design pages without editing `html/` or changing
+business rules. Show actual referral bonus totals, keep four design-only tier
+pages with five progress bars and inert Continue buttons, add a static support
+screen, restyle authentication pages, and add member-only encrypted/masked KYC.
+Test every page at desktop and 390px, check access controls and production
+builds, stop servers, and do not commit or push.
+
+### What was built/changed
+
+- Added the affiliate dashboard's real pending, released, and washed-out
+  referral bonus totals. The summary includes referral bonus types only and
+  excludes cancelled and matrix bonuses.
+- Added four static tier pages, each with five design-only progress bars and a
+  Continue button that does not navigate. No tier bonus rules or API were added.
+- Added a static support conversation preview, clearly identified as sample
+  content, with no messaging backend.
+- Restyled sign-in, sign-up, password/reset, and help pages; retained sponsor
+  name and confirm password and did not add social login.
+- Added owner-scoped KYC read/write API and a Profile screen for PAN and bank
+  details. Stored values are encrypted with AES-256-GCM and responses expose
+  masked values only. Documented `KYC_ENCRYPTION_KEY` in the API `.env.example`.
+- Added API integration coverage for KYC encryption/masking, access controls,
+  CSRF, and referral bonus totals.
+
+### Files changed
+
+- `apps/api/.env.example`
+- `apps/api/src/config/environment.ts`,
+  `apps/api/src/config/environment.spec.ts`
+- `apps/api/src/routes/member.ts`,
+  `apps/api/src/routes/member.integration.spec.ts`
+- `apps/api/src/services/kyc.ts`
+- `apps/web/src/App.tsx`,
+  `apps/web/src/site-pages/AccountPages.tsx`,
+  `apps/web/src/site-pages/MemberPages.tsx`
+- `apps/web/src/styles/index.css`,
+  `apps/web/src/styles/member-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- API and web typechecks: PASS.
+- Environment Jest tests: PASS, 7/7.
+- Guarded MariaDB member integration tests: PASS, 7/7; the disposable test
+  database was removed by the test runner.
+- API production build: PASS.
+- Web production build: PASS.
+- Production-browser check against the isolated fixture: PASS for 12 member
+  pages and 4 authentication pages at 1440px and 390px. No horizontal overflow
+  or page errors. Verified affiliate card counts, five progress bars on every
+  tier page, inert Continue buttons, signup confirmation field, no social
+  buttons, and KYC save/masking.
+- `git diff --check`: PASS. Stopped the temporary production and mock servers;
+  verified ports 3000 and 4000 are clear. No commit or push was made.
+
+### Decisions
+
+- Referral counts use distinct source-order members. `AVAILABLE` is displayed
+  as released; only Starter, Intern, Explorer, and Mastery referral bonuses
+  contribute to these totals.
+- The KYC encryption key is 32 bytes encoded as 64 hexadecimal characters.
+  No real key was created or committed. Changing the key without migrating
+  stored values will make them unreadable.
+- Tier figures and progress remain design placeholders. The static support
+  transcript is sample content, not a support record.
+
+### Pending
+
+- Tier progress and tier bonus figures are placeholders to finish before
+  launch; no tier bonus logic exists.
+- Support chat, file uploads, and support contact actions need a real service
+  and must replace the sample transcript before launch.
+- Configure and securely manage `KYC_ENCRYPTION_KEY` in each deployment before
+  enabling KYC saves. No commit or push was made.
+
+## Affiliate dashboard metric update
+
+### Prompt provided
+
+Update the Affiliate Dashboard to match the supplied image: show its exact
+package/tier cards and the Total Earned, Total Taken, and Balance metrics; do
+not show Pending, Released, or Washed out totals.
+
+### What was built/changed
+
+- Removed the three bonus-status total cards from the Affiliate Dashboard.
+- Added Total Earned, Total Taken, and Balance, populated from the member's
+  Withdraw wallet transactions and current balance.
+- Total Earned includes released bonuses and accepted package refund credits.
+  Total Taken includes withdrawal requests and transfers to Main.
+- Kept the Starter, Intern, Explorer, Mastery, Builder, Booster, Leader, and
+  Legacy cards in the design order.
+- Extended the member bonus API integration test to verify refund credits,
+  withdrawal/transfer outflows, and the resulting balance arithmetic.
+
+### Files changed
+
+- `apps/api/src/routes/member.ts`
+- `apps/api/src/routes/member.integration.spec.ts`
+- `apps/web/src/site-pages/MemberPages.tsx`
+- `apps/web/src/styles/member-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- API typecheck: PASS.
+- Guarded MariaDB member API suite: PASS, 7/7.
+- Web production build: PASS.
+- `git diff --check`: PASS.
+- No development server was started for this change. No commit or push was
+  made.
+
+### Decisions
+
+- As confirmed, Total Earned includes accepted refund credits so that the
+  account's inflows are reflected in the metric. Total Taken counts withdrawal
+  requests and transfers from Withdraw to Main. Balance displays the live
+  Withdraw-wallet balance.
+- Pending, Released, and Washed out remain API breakdown fields for existing
+  data handling/tests, but are no longer displayed on this page.
+
+### Pending
+
+- None for this dashboard metric change. No commit or push was made.
+
+## Affiliate dashboard tile and menu icon update
+
+### Prompt provided
+
+Reorder the Affiliate Dashboard tiles to match the supplied image and replace
+the Teams and Dashboard bottom-menu icons with the pictured icons.
+
+### What was built/changed
+
+- Ordered the dashboard cards as Starter, Intern, Explorer, Mastery, Builder,
+  Booster, Leader, Legacy, then Total Earned, Total Taken, and Balance.
+- Changed the tier tile label from "Leaders Bonus" to "Leader Bonus" to match
+  the image.
+- Changed the Teams icon to the outlined person icon and the Dashboard icon to
+  the graduation-cap icon.
+
+### Files changed
+
+- `apps/web/src/site-pages/MemberPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web production build: PASS.
+- `git diff --check`: PASS.
+- No development server was started. No commit or push was made.
+
+### Decisions
+
+- Reused the existing `user.svg` and `acadamic.svg` assets rather than
+  introducing duplicate icons.
+- Kept the existing two-column card layout and changed section order so all
+  eight bonus tiles precede the three totals as pictured.
+
+### Pending
+
+- None for this layout and icon change. No commit or push was made.
+
+## Wallet page design refresh
+
+### Prompt provided
+
+Restyle the member Wallet page to match `html/wallet.html` first; the user will
+provide follow-up adjustments after reviewing the design.
+
+### What was built/changed
+
+- Replaced the old Wallets title and plain balance cards with a centered Wallet
+  header and two gradient Main Wallet / Withdraw Wallet cards matching the HTML
+  reference: live balances, Available Balance, View Details links, and
+  "What you can do" lists.
+- Kept existing top-up, activation, transfer, withdrawal-request, Starter
+  refund, and transaction-history behavior below the balance cards.
+- Added View Details anchors to separate Main and Withdraw wallet history.
+- Used "Request Withdrawal" rather than bank-transfer wording to preserve the
+  project requirement that the site does not promise or process bank payouts.
+- Applied the reference's purple card, badge, glow, divider, and action-list
+  styling, including responsive spacing.
+
+### Files changed
+
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/member-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web production build: PASS.
+- `git diff --check`: PASS.
+- No development server was started for this change. No commit or push was
+  made.
+
+### Decisions
+
+- The HTML's two-balance-card visual layout is applied at the top; existing
+  functional forms and histories remain below it.
+- The reference's "Transfer To Bank Account" bullet was adapted to
+  "Request Withdrawal" because bank payout processing is explicitly out of
+  scope.
+
+### Pending
+
+- Await the user's design feedback before further wallet-page adjustments.
+- No commit or push was made.
+
+## Full Jest and MariaDB verification
+
+### Prompt provided
+
+Run the full Jest suite, all requested MariaDB integration suites with their
+gates enabled and no tests skipped, and the production build. Explain why Part
+11B reported seven Jest tests. Fix failures, stop dev servers, update this log,
+and do not commit or push.
+
+### What was built/changed
+
+- Fixed a fragile registration integration assertion: it now verifies the
+  root email count increases by one instead of assuming the test database
+  started with exactly one matching account.
+- Stopped the identified Learn 2 Trades web and API processes after Prisma
+  client generation failed because the Windows query-engine DLL was locked.
+
+### Files changed
+
+- `apps/api/src/services/registration.integration.spec.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Standard full `npm test`: PASS, 14 suites and 64 tests passed; the default
+  run reported eight integration suites / 60 tests skipped because their
+  `RUN_MARIADB_*` guards default to disabled.
+- Jest non-integration suite with integration spec paths excluded: PASS,
+  14/14 suites and 64/64 tests, zero skipped.
+- MariaDB authentication: PASS, 13/13.
+- MariaDB content (unit and integration files): PASS, 6/6.
+- MariaDB library: PASS, 5/5.
+- MariaDB wallet/refund: PASS, 34/34.
+- MariaDB matrix: PASS, 3/3; its sample data was created and cleaned up.
+- MariaDB member API: PASS, 7/7.
+- MariaDB registration: initially failed due to the fixed baseline-count
+  assumption; after the test fix, PASS, 1/1.
+- MariaDB transaction concurrency: PASS, 1/1.
+- Complete production build (`npm run build`): PASS after stopping the
+  processes that held the Prisma DLL.
+- `git diff --check`: PASS. Ports 3000, 4000, and 8765 are clear. No commit or
+  push was made.
+
+### Decisions
+
+- Part 11B reported seven tests because it ran the targeted guarded
+  `member.integration.spec.ts` suite, which contains seven tests; it did not
+  run the repository-wide Jest suite.
+- Database integration suites are guarded in the default Jest run. Each
+  guard-enabled suite was executed through its database-aware script or with
+  its explicit `RUN_MARIADB_*` flag; every such run completed with zero
+  skipped tests.
+- Kept the auth/content/library/registration/concurrency tests on the guarded
+  local test database and the wallet/matrix/member runners on their disposable
+  test databases. No `.env` values were exposed.
+
+### Pending
+
+- None for the requested test run. The ordinary `npm test` command still
+  displays integration skips unless its guarded suites are enabled; all
+  guarded suites were run separately for this verification. No commit or push
+  was made.
+
+## 2026-12-28 — Part 12A wallet rules and admin money operations
+
+### Prompt provided
+
+> Implement Part 12A: wallet rules and admin money operations. Replace earlier
+> conflicting rules. Apply the 10% platform fee to every bonus or income credited
+> to Withdraw, refund credits are fee-free, enforce minimum/multiples, and add
+> withdrawal details, admin accept/decline, dashboard, activation, deposit settings,
+> histories, tests, and complete verification. Do not commit or push.
+
+### What was built/changed
+
+- Added gross, fee, and net paise fields to ledger entries and a migration for
+  withdrawal processing details and company deposit bank fields.
+- Applied the 10% platform fee to eligible bonus credits and preserved gross/fee/net
+  reporting for pending entries. Washed-out and cancelled entries have no fee.
+- Added configured 5% withdrawal deduction, Rs. 500 minimum and step, and
+  server-side amount validation for transfer and withdrawal operations.
+- Added encrypted bank/UPI details from member KYC onto withdrawal requests,
+  reserved request amounts, admin accept/decline, adjustment, remarks and
+  full reserved-amount return on decline.
+- Added admin dashboard totals, withdrawal history, manual payment-received
+  activation with password re-check and unique reference, and deposit settings
+  bank/UPI/payee/QR fields.
+- Added admin routes/pages for dashboard, activation and withdrawals and expanded
+  member KYC with UPI number and UPI ID.
+
+### Files changed
+
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20270101000000_part12a_wallet_rules/migration.sql`
+- `apps/api/.env.example`
+- `apps/api/src/config/environment.ts`
+- `apps/api/src/services/wallet-bonus.ts`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.spec.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `apps/api/src/services/kyc.ts`
+- `apps/api/src/routes/wallets.ts`
+- `apps/api/src/routes/member.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/MemberPages.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Full Jest: PASS, 14 suites and 69 tests passed.
+- Workspace typecheck: PASS.
+- Production build: PASS for shared, API, and web.
+- MariaDB wallet suite: PASS, 39/39.
+- MariaDB registration: PASS, 1/1.
+- MariaDB authentication: PASS, 13/13.
+- MariaDB member: PASS, 7/7.
+- MariaDB matrix: PASS, 3/3 with sample cleanup.
+- MariaDB library: PASS, 5/5.
+- MariaDB concurrency: PASS, 1/1 with its guard enabled.
+- MariaDB content: PASS, 2/2 with its guard enabled.
+- `git diff --check`: PASS.
+- No development server was started or left running. No commit or push was made.
+
+### Decisions
+
+- Kept environment configuration with defaults of 10% bonus fee, 5% withdrawal
+  deduction, Rs. 500 minimum and Rs. 500 step.
+- Used integer paise and half-up percentage rounding.
+- Kept ledger `amountPaise` as gross for compatibility and added gross, fee and
+  net fields for reporting.
+- Manual admin activation records payment received without a wallet debit.
+- Existing normal activation, invoice, bonus, refund and matrix flows remain the
+  activation source of truth.
+
+### Pending
+
+- Apply the migration with `prisma migrate deploy` in each target environment.
+- Complete optional richer screenshot storage/UI and all remaining document
+  download/report/CSV surfaces in later admin work.
+
+## 2026-12-29 — Part 12B admin members, settings and reports
+
+### Prompt provided
+
+> Implement Part 12B: Library Settings, Package Settings, Member List/edit/block,
+> Member Income and separate Main/Withdraw ledgers, deposit/withdraw/transfer/
+> upgrade/refund/washout/audit histories, Matrix and invoice/credit-note PDFs,
+> server search/pagination/CSV formula protection/mobile tables, blocked-login
+> enforcement, full tests, all MariaDB suites, production build, stop dev servers,
+> update memory, do not commit/push.
+
+### What was built/changed
+
+- Added blocked-member state and session blocking, with login denied for blocked
+  users and root-member block protection.
+- Added package HSN/SAC settings and blocked timestamps to the Prisma schema and
+  migration.
+- Added admin report APIs for member search/pagination, member edit/password-reset
+  forcing, block/unblock, package settings, active-member income, Main/Withdraw
+  ledgers, and deposit/withdraw/transfer/upgrade/refund/washout/audit histories.
+- Added formula-protected filtered CSV exports and audit-log/bank-detail audit
+  surfaces.
+- Added owner/admin invoice and credit-note PDF endpoints with marked company
+  GST placeholders and owner/admin access checks.
+- Added Next.js admin routes and tables for all requested report areas, plus
+  package settings and member edit/block actions.
+
+### Files changed
+
+- `apps/api/prisma/schema.prisma`
+- `apps/api/prisma/migrations/20270102000000_part12b_admin_members/migration.sql`
+- `apps/api/src/middleware/auth.ts`
+- `apps/api/src/routes/auth.ts`
+- `apps/api/src/routes/member.ts`
+- `apps/api/src/routes/admin-reports.ts`
+- `apps/api/src/main.ts`
+- `apps/api/src/services/admin-reports.ts`
+- `apps/api/src/services/admin-reports.spec.ts`
+- `apps/api/src/services/documents.ts`
+- `apps/api/src/services/auth.integration.spec.ts`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AccountPages.tsx`
+- `apps/web/src/site-pages/AdminReports.tsx`
+- `apps/web/src/site-pages/MemberPages.tsx`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Migration deploy to local `learn2trades_test`: PASS.
+- Full Jest: PASS, 15 suites and 71 unit tests passed; integration guards
+  remain opt-in in the ordinary runner.
+- Workspace typecheck: PASS.
+- Production build: PASS.
+- MariaDB wallet suite: PASS, 39/39.
+- MariaDB registration: PASS, 1/1.
+- MariaDB authentication with blocked-login test: PASS, 14/14.
+- MariaDB member: PASS, 7/7.
+- MariaDB matrix: PASS, 3/3 with sample cleanup.
+- MariaDB library: PASS, 5/5.
+- MariaDB concurrency: PASS, 1/1.
+- MariaDB content: PASS, 2/2.
+- `git diff --check`: PASS.
+- No development server was started or left running. No commit or push was made.
+
+### Decisions
+
+- Inactive members may still log in; only explicitly blocked members are denied.
+- Root `LT0000001` is protected from block actions.
+- Package updates affect future activations only; existing order snapshots remain
+  unchanged.
+- Bank data remains masked in member/KYC views and is only copied to withdrawal
+  requests for admin processing.
+- PDFs use marked `[COMPANY GSTIN]` placeholders until real company GST details
+  are configured.
+
+### Pending
+
+- Add richer edit-page fields and real company GST details before deployment.
+- Add live PDF links to all admin invoice/credit-note history rows if document
+  IDs are displayed in later report refinements.
+
+## 2026-12-29 — Admin dashboard design
+
+### Prompt provided
+
+Restyle the admin dashboard to follow the layouts in the supplied screenshots,
+matching their design structure but retaining the project colors.
+
+### What was built/changed
+
+- Added a reusable admin shell with a persistent collapsible sidebar, page
+  header, responsive mobile navigation, and admin-session guard.
+- Nested existing admin routes under the shell and hid the public site header,
+  footer, and API status widget on admin pages.
+- Reworked the dashboard into responsive KPI-card rows using existing live
+  totals, and added a searchable, paginated income report with filtered CSV
+  export.
+- Added admin-specific styling based on the existing project design tokens.
+
+### Files changed
+
+- `apps/web/app/layout.tsx`
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/AdminLayout.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/admin-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web TypeScript typecheck: PASS.
+- Web production build: PASS.
+- `git diff --check`: PASS.
+- Prettier check for the changed admin shell/style and dashboard component
+  range: PASS. A full-file check still flags formatting elsewhere in the
+  already-modified `WalletPages.tsx`.
+- No dev server was started. No commit or push was made.
+
+### Decisions
+
+- Reused the existing dashboard and income-report APIs so displayed amounts,
+  member data, search, pagination, and exports remain server-backed.
+- Kept all colors aligned with project tokens; adapted only the layout and
+  component structure.
+
+### Pending items
+
+- None for the requested dashboard redesign.
+
+## 2026-12-29 — Consistent admin table design
+
+### Prompt provided
+
+Apply the exact dashboard member-income table design to every other admin
+table.
+
+### What was built/changed
+
+- Added shared admin table and scroll-wrapper styles matching the dashboard
+  table's header, row spacing, borders, typography, and rounded edges.
+- Applied the shared classes to admin reports and the member list; the common
+  table selectors also cover any `DataTable` rendered inside the admin shell.
+- Kept report-specific minimum widths so wide tables remain usable on small
+  screens through horizontal scrolling.
+
+### Files changed
+
+- `apps/web/src/site-pages/AdminReports.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/admin-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web TypeScript typecheck: PASS.
+- Web production build: PASS.
+- Prettier check for shared admin table styles: PASS.
+- `git diff --check`: PASS.
+- No dev server was started. No commit or push was made.
+
+### Decisions
+
+- Shared the visual treatment across admin tables without changing their
+  columns, data, pagination, or actions.
+
+### Pending items
+
+- None.
+
+## 2026-12-29 — Member income totals explanation
+
+### Prompt provided
+
+Explain why LT0000001's Member Income row shows Starter Rs. 750, Intern
+Rs. 250, gross Rs. 1,000, fee Rs. 50, and net Rs. 700 instead of the expected
+gross Rs. 750, fee Rs. 75, and net Rs. 675. Do not edit code.
+
+### What was built/changed
+
+- No application code was changed.
+- Traced the report aggregation, activation bonus rules, and historical ledger
+  migration. Identified a report bug: zero gross on a washed-out/cancelled
+  bonus falls back to its nominal amount and is counted in income totals.
+- Could not inspect the member's individual ledger rows because the available
+  database tool had no connection to the listed schema; exact entry statuses
+  and dates remain unverified.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only source inspection; no tests run.
+- No code was edited.
+
+### Decisions
+
+- Explained the extra Starter Rs. 250 as consistent with the zero-gross
+  fallback bug, but did not claim a particular ledger entry caused it without
+  the member's underlying ledger rows.
+- Noted historical credits remain fee-free by design, so the fee can be Rs. 50
+  and net Rs. 700 for Rs. 750 of legitimate credits if one Rs. 250 credit
+  predates the fee migration and the other two incur Rs. 25 fees.
+
+### Pending items
+
+- Resolved in the 2026-12-29 database follow-up below.
+
+## 2026-12-29 — Verify LT0000001 member income against database
+
+### Prompt provided
+
+Connect to the database and re-check LT0000001's Member Income totals. Do not
+edit code.
+
+### What was built/changed
+
+- No application code was changed.
+- Connected read-only to the local `learn2trades_test` MariaDB database and
+  inspected the four STARTER/INTERN ledger entries and wallet balances for
+  LT0000001.
+- Confirmed a cancelled Starter bonus is included in gross and Starter income
+  by the current report aggregation.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only database inspection: PASS.
+- Confirmed Main wallet Rs. 401.00 and Withdraw wallet Rs. 700.00.
+- No code was edited and no tests were run.
+
+### Decisions
+
+- The report's extra Rs. 250 is the cancelled Starter bonus from LT8057489's
+  refunded Starter activation. It has zero fee and does not affect wallet
+  balance, but the report still counts its preserved gross amount.
+- The corrected row is Starter Rs. 500, Intern Rs. 250, gross Rs. 750, fee
+  Rs. 50, net Rs. 700. One valid Starter bonus is a historical fee-free
+  credit; the Intern activation's two bonuses were charged Rs. 25 each.
+
+### Pending items
+
+- Correct the report aggregation to exclude washed-out and cancelled entries
+  from gross and per-package totals, once code changes are authorized.
+
+## 2026-12-29 — SweetAlert feedback in admin
+
+### Prompt provided
+
+Show admin-panel alerts as SweetAlert dialogs and refresh the page after the
+admin closes a dialog.
+
+### What was built/changed
+
+- Added SweetAlert2 and a reusable, themed admin alert component.
+- Converted admin success and error feedback across dashboard, reports,
+  member management, content management, wallets, refunds, withdrawals,
+  payment settings, matrix tree, and logout.
+- Reload the current page after the dialog closes. A session-scoped guard
+  prevents an identical persistent load error from causing an endless reload
+  loop.
+- Kept loading and informational statuses, and all member-facing feedback,
+  unchanged.
+
+### Files changed
+
+- `apps/web/package.json`
+- `package-lock.json`
+- `apps/web/app/layout.tsx`
+- `apps/web/src/site-pages/AdminAlert.tsx`
+- `apps/web/src/site-pages/AdminLayout.tsx`
+- `apps/web/src/site-pages/AdminReports.tsx`
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `apps/web/src/site-pages/MatrixTreePages.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/admin-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web TypeScript typecheck: PASS.
+- Web production build: PASS.
+- Prettier check for the new alert component and formatted affected modules:
+  PASS. Full-file formatting checks still flag existing formatting in
+  `WalletPages.tsx` and `AdminReports.tsx`.
+- `git diff --check`: PASS.
+- Dependency installation audit: 0 vulnerabilities found.
+- No dev server was started. No commit or push was made.
+
+### Decisions
+
+- The modal uses the project’s dark palette and handles both error and success
+  feedback.
+- Closing the modal refreshes the current page, except when the same persistent
+  alert has already caused a reload; that guard prevents a reload loop.
+
+### Pending items
+
+- None.
+
+## 2026-12-29 — Testing phase 1 reset discussion
+
+### Prompt provided
+
+Discuss whether the configured database can be reset for a fresh testing phase
+while preserving admin login records and LT0000001's login credentials, setting
+LT0000001 inactive. Do not edit code.
+
+### What was built/changed
+
+- No application code or database data was changed.
+- Confirmed the configured database target is the local `learn2trades_test`
+  database.
+- Explained that a safe reset must preserve fixed package rows and the four
+  required LT0000001 matrix-root positions; package prices cannot simply be
+  removed, and external media objects are separate from database rows.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only configuration inspection: PASS.
+- Inspected `G:\learndummy.sql` without displaying row data: it is 2,057 bytes
+  and contains no CREATE TABLE or INSERT statements, so it is not a usable
+  full-database export.
+- No destructive queries or code changes were made.
+
+### Decisions
+
+- A reset should clear test activity data while preserving admin accounts and
+  LT0000001's credential-bearing user row, with LT0000001 inactive and at
+  level zero.
+- Admin sessions should be cleared, requiring a fresh login.
+
+### Pending items
+
+- User confirmed the export target is `learn2trades_test`, approved the reset,
+  chose to keep company payment settings, and leave external media untouched.
+  The provided SQL file is not a valid full export; do not reset until a valid
+  backup is supplied or the user explicitly accepts proceeding without one.
+
+## 2026-12-29 — Rechecking the supplied database export
+
+### Prompt provided
+
+Recheck the attached `G:\learndummy.sql` export for the previously approved
+test-database reset.
+
+### What was built/changed
+
+- Re-read the project instructions and latest reset notes in `memory.txt`.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only structure check of `G:\learndummy.sql`: FAIL as a restorable export.
+  The file is 2,057 bytes and 75 lines, consisting only of comments and blank
+  lines; it has no schema or data statements.
+- No destructive SQL was run.
+
+### Decisions
+
+- Keep the reset paused until a usable full export is provided or the user
+  explicitly accepts proceeding without one.
+
+### Pending items
+
+- Await a valid full SQL export for `learn2trades_test`.
+
+## 2026-12-29 — Guiding the user to export a database backup
+
+### Prompt provided
+
+Explain in very simple steps how to export the test database as a usable SQL
+backup.
+
+### What was built/changed
+
+- Prepared step-by-step, read-only phpMyAdmin export guidance for the
+  `learn2trades_test` database.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Confirmed the latest recorded database target and reset status from this
+  file.
+- No export was run and no database writes were made.
+
+### Decisions
+
+- The user should export all tables with both structure and data, using SQL,
+  and avoid exporting or modifying a production database.
+
+### Pending items
+
+- The user needs to upload the newly generated SQL export before the reset can
+  be reconsidered.
+
+## 2026-12-29 — HeidiSQL export instructions
+
+### Prompt provided
+
+Adapt the database backup steps because the user is using HeidiSQL.
+
+### What was built/changed
+
+- Prepared simple HeidiSQL steps to export all `learn2trades_test` tables with
+  both structure and data to one SQL file.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read the latest reset notes before responding.
+- No export was run and no database writes were made.
+
+### Decisions
+
+- Use the existing local test-database connection and save a single SQL file;
+  do not export production or import/drop any database.
+
+### Pending items
+
+- Await the user's newly exported SQL file; verify it before any reset.
+
+## 2026-12-29 — Interpreting the HeidiSQL export screen
+
+### Prompt provided
+
+Review the user's HeidiSQL SQL export screenshot and guide the next steps.
+
+### What was built/changed
+
+- Identified that `learn2trades_test` and 35 objects are selected, but the
+  screenshot's Data option is currently `No data`.
+- Guided the user to enable table structure and select INSERT data before
+  exporting.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Visual check of the shared screenshot: export not yet configured to include
+  table data.
+- No export was run and no database writes were made.
+
+### Decisions
+
+- Keep Drop options unchecked and export the selected test database to one SQL
+  file with both structure and data.
+
+### Pending items
+
+- Await the completed SQL export and verify it before any reset.
+
+## 2026-12-29 — Testing phase 1 database reset
+
+### Prompt provided
+
+Use the supplied HeidiSQL export to complete the previously approved reset of
+the local `learn2trades_test` database with the confirmed preservation scope.
+
+### What was built/changed
+
+- Verified `G:\learning.sql` is a matching backup: 27 table definitions,
+  inserts for all 22 populated tables, all 8 live triggers, and no DROP
+  statements.
+- Cleared test activity, sessions, ledger/wallet transactions, library
+  database records, and other member data. External media objects were not
+  touched.
+- Preserved all admin accounts, company payment settings, the four package
+  rows, bonus rules, migration history, and LT0000001's identity and login
+  credential. LT0000001 is now inactive at level zero; its two wallets are
+  zeroed and its four matrix-root positions are preserved.
+- No application code was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Backup coverage check against the local database: PASS (27/27 tables,
+  22/22 populated tables, 8/8 triggers; correct database target).
+- Reset verification: PASS (19 activity tables empty, one user remains,
+  root wallet balances zero, four root matrix nodes remain, protected records
+  unchanged, foreign keys valid, all 8 triggers restored).
+- `innodb_snapshot_isolation`: ON before and after.
+- No dev server was started. No commit or push was made.
+
+### Decisions
+
+- Admin sessions were cleared along with all other sessions; admins must sign
+  in again.
+- Company payment settings and external media objects remain untouched.
+
+### Pending items
+
+- The user can now set package values and upload/assign new library content.
+
+## 2026-12-29 — Post-reset admin setup guidance
+
+### Prompt provided
+
+Tell the user which admin-panel settings to configure after the fresh test
+database reset.
+
+### What was built/changed
+
+- Read-only check found package settings still contain the prior prices and
+  tax details; library content and package assignments are empty.
+- Payment settings still have a QR, payee name, and UPI ID; bank name, account
+  number, and IFSC are empty.
+- Confirmed LT0000001 remains inactive at level zero.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only checks against local `learn2trades_test`: PASS.
+- No settings were modified.
+
+### Decisions
+
+- Recommend reviewing package values, uploading and assigning library
+  materials, and verifying deposit payment details before testing top-ups.
+- Note that registration requires an active sponsor; do not activate the root
+  unless the user wants it active for testing.
+
+### Pending items
+
+- User to choose package values and provide/upload library content; confirm
+  whether to complete missing bank payment details.
+
+## 2026-12-29 — Fixing payment QR upload field limit
+
+### Prompt provided
+
+Investigate the admin Payment Settings screenshot error, “Too many fields,”
+and fix the upload.
+
+### What was built/changed
+
+- Found that the QR upload parser allowed only three text fields, while the
+  form submits six: payee, UPI, three bank fields, and admin password.
+- Raised the Multer field limit to six.
+- Updated the MariaDB integration test to submit all six fields and verify
+  bank details are saved in QR history.
+
+### Files changed
+
+- `apps/api/src/routes/wallets.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Wallet MariaDB integration and unit tests: PASS (2 suites, 39 tests).
+- API typecheck: PASS.
+- `git diff --check`: PASS; only existing line-ending warnings were reported.
+- The test runner closed its temporary server and removed its temporary
+  database. No dev server was started or left running.
+
+### Decisions
+
+- Set the allowed field count to match the six fields currently sent by the
+  payment settings form; file uploads remain limited to one image and 2 MB.
+
+### Pending items
+
+- Retry saving the company payment QR in the admin panel.
+
+## 2026-12-29 — Diagnosing the browser “Failed to fetch” overlay
+
+### Prompt provided
+
+Investigate the screenshot showing a runtime `Failed to fetch` error in
+`fetchSession` at `/auth/me`.
+
+### What was built/changed
+
+- Confirmed the web app points to `http://localhost:4000/api` and the API
+  allows the configured frontend origin `http://localhost:3000`.
+- Local web and API servers respond; `/auth/me` returns the expected
+  unauthenticated response and the CSRF endpoint responds for the configured
+  origin.
+- Found that using `127.0.0.1:3000` instead of `localhost:3000` does not match
+  the configured CORS origin.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Local web root and API health endpoint: PASS.
+- Auth session endpoint with `localhost:3000` origin: reachable; expected
+  unauthenticated response after sessions were cleared.
+- CORS check: PASS for `localhost:3000`; the IP alias does not match.
+
+### Decisions
+
+- Recommend opening the app at `http://localhost:3000`, refreshing, and
+  signing in again. Admin sessions were cleared during the database reset.
+
+### Pending items
+
+- If the error persists at the configured origin, capture the browser URL and
+  request details before changing CORS or application code.
+
+## 2026-12-29 — Explaining the Next.js dev indicator
+
+### Prompt provided
+
+Identify the persistent “1 Issue” badge shown in the admin-panel screenshot.
+
+### What was built/changed
+
+- Confirmed the web script runs `next dev -p 3000`; the Next.js N/issue badge is
+  a development indicator shown across routes.
+- Confirmed the `corporate` label is the admin login ID rendered by the admin
+  layout.
+- No application code or database data was changed.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- Read-only inspection of the web package script and admin layout: PASS.
+- No build or runtime settings were changed.
+
+### Decisions
+
+- Explain that the indicator is development-only and that clicking “1 Issue”
+  shows the specific diagnostic; do not hide it without a request.
+
+### Pending items
+
+- If the user wants the exact diagnostic investigated, they can open the badge
+  and share its issue details.
+
+## 2026-12-29 — Starting fresh-phase testing
+
+### Prompt provided
+
+Advise whether to begin testing after the user checked the four admin settings.
+
+### What was built/changed
+
+- No application code or database data was changed.
+- Recommended beginning tests one flow at a time.
+
+### Files changed
+
+- `memory.txt`
+
+### Tests carried out and results
+
+- No tests were run; this was setup guidance.
+
+### Decisions
+
+- Remind the user that admin sessions were cleared and that registration needs
+  an active sponsor; LT0000001 is currently inactive.
+
+### Pending items
+
+- User may begin testing; activate a sponsor first if testing registration.
+
+## 2026-12-29 — Member wallet actions and separate pages
+
+### Prompt provided
+
+Implement seven member wallet actions: separate Main ledger and Add money pages;
+self-upgrade confirmation with balance validation; team activation/upgrade lookup
+by User ID and payer Main balance validation; separate Withdraw ledger; withdrawal
+request modal; and transfer-to-Main modal. Update this journal.
+
+### What was built/changed
+
+- Added routes and dedicated page views for Main wallet ledger, Add money, team
+  activation/upgrade, and Withdraw wallet ledger.
+- Converted wallet actions into working navigation/buttons; added self-upgrade,
+  withdrawal, and transfer modals.
+- Team lookup now shows current activation status, current level, next package,
+  and payer Main balance. Insufficient balance displays the requested message and
+  prevents submission; the API remains authoritative.
+- Withdrawal and transfer forms show the Rs. 500 minimum and Rs. 500 step; UTR
+  entry accepts the established 12–22 character reference range.
+- Added modal/action styling. Activation lookup returns status, covered by the
+  wallet integration test.
+
+### Files changed
+
+- `apps/web/src/App.tsx`
+- `apps/web/src/site-pages/WalletPages.tsx`
+- `apps/web/src/styles/member-dashboard.css`
+- `apps/api/src/services/wallets.ts`
+- `apps/api/src/services/wallets.integration.spec.ts`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Web typecheck: PASS.
+- API typecheck: PASS.
+- MariaDB wallet integration: PASS — 2 suites, 39 tests.
+- Production web build: PASS.
+- Full Jest: PASS — 15 suites and 71 tests passed; 8 suites and 61 tests were
+  skipped by the existing test configuration.
+- Prettier check and `git diff --check`: PASS.
+
+### Decisions
+
+- Keep amount and balance enforcement on the server; client validation provides
+  immediate feedback only.
+- Ledger pages currently use the wallet summary endpoint's latest-transaction
+  result, rather than introducing a new paginated ledger API in this UI task.
+
+### Pending items
+
+- Verify the wallet actions interactively in a browser with a signed-in member.
+- Full historical ledger pagination is not included; current ledger display is
+  limited to the latest entries returned by the existing API.
+
+## 2026-12-29 — Show one package per row on mobile
+
+### Prompt provided
+
+On `/dashboard/packages` in mobile view, show one package card per row.
+
+### What was built/changed
+
+- Added a page-specific class to the member Packages page and scoped a mobile
+  one-column grid override to it. Other member package grids keep their existing
+  layout.
+
+### Files changed
+
+- `apps/web/src/site-pages/ContentPages.tsx`
+- `apps/web/src/styles/member-dashboard.css`
+- `memory.txt`
+
+### Tests carried out and results
+
+- Production web build: PASS.
+- Prettier check and `git diff --check`: PASS.
+
+### Decisions
+
+- Keep the change specific to `/dashboard/packages` so the dashboard's other
+  package cards and library grids are unaffected.
+
+### Pending items
+
+- Verify the one-column layout on a mobile browser/device.

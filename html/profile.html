@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta http-equiv="content-type" content="text/html;charset=utf-8" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Learn 2 TradeX</title>
+    <link rel="stylesheet" href="/assets/css/output.css">
+    <link rel="stylesheet" href="/assets/css/custom-styles.css">
+</head>
+
+<body>
+    <div class="app-container-home min-h-screen pb-24 relative mx-auto">
+        <header class="flex items-center mb-4 mt-2 px-1" data-animation="fadeInDown">
+            <button type="button" onclick="history.back()" class="w-8 h-8 flex items-center justify-center bg-transparent border-none"
+                aria-label="Go back"><img src="../assets/icons/arrow-left.svg" class="w-5 h-5" alt>
+            </button>
+            <h1 class="h-title-reset mx-auto pr-8">Profile</h1>
+        </header>
+        <main data-animation="fadeInUp">
+            <div class="profile-header-card mb-[18px] flex items-center gap-4 px-4" data-animation="scaleIn">
+                <div class="w-[62px] h-[62px] shrink-0 aspect-square rounded-full bg-cover bg-center"
+                    style="background-image: url(../assets/images/logo.svg);" role="img"
+                    aria-label="User profile picture">
+                </div>
+                <div class="flex-1">
+                    <h1 class="text-profile-name mb-1">[user_name]</h1>
+                    <h3 class="text-profile-mail mb-1">[user_id]</h3>
+                    <h3 class="text-profile-mail mb-1">[user_email]</h3>
+                    <h3 class="text-profile-mail mb-1">[user_mobile]</h3>
+                </div>
+            </div>
+            <div class="profile-list-wrap mb-[18px] flex flex-col" data-animation="slideInUp">
+                <!-- <a href="personal-info.html" class="profile-item-card flex items-center justify-between" data-animation="fadeInLeft">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/personal%20Informatin.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Personal Information</span> 
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt> 
+                </a> -->
+                <a href="subscription.html" class="profile-item-card transition-colors active:bg-[#3a2b61] flex items-center justify-between" data-animation="fadeInRight">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/subscription.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Subscriptions</span>
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt> 
+                </a>
+                
+                <a href="add-new-card.html" class="profile-item-card transition-colors active:bg-[#3a2b61] flex items-center justify-between"
+                    data-animation="fadeInRight">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/card2.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Payment Methods</span> 
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt> 
+                </a>
+                
+                <a href="not-yet.html" class="profile-item-card transition-colors active:bg-[#3a2b61] flex items-center justify-between"
+                    data-animation="fadeInLeft">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/history.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Purchase History</span> 
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt> 
+                </a>
+                
+                <a href="password.html" class="profile-item-card transition-colors active:bg-[#3a2b61] flex items-center justify-between"
+                    data-animation="fadeInRight">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/setting.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Change Password</span>
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt> 
+                </a>
+                
+                <a href="help.html" class="profile-item-card transition-colors active:bg-[#3a2b61] flex items-center justify-between"
+                    data-animation="fadeInLeft">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/info.svg" class="w-6 h-6" alt> 
+                        <span class="text-profile-item">Help Center</span> 
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4 aspect-square" alt>
+                </a>
+            </div>
+
+            <div class="profile-list-wrap" data-animation="slideInUp">
+                <button type="button" onclick="openLogoutModal()" class="w-full profile-item-card flex items-center justify-between bg-transparent border-none"
+                    data-animation="fadeInUp">
+                    <span class="flex items-center gap-3">
+                        <img src="../assets/icons/logout.svg" class="w-6 h-6" alt> 
+                        <span class="text-[#FF3B30] font-['Roboto'] text-[14px] font-medium">Sign Out</span> 
+                    </span>
+                    <img src="../assets/icons/writeArrow.svg" class="w-4 h-4" alt>
+                </button>
+            </div>
+        </main>
+        <div id="logoutPopup" class="fixed inset-0 flex items-center justify-center hidden z-50 p-4" role="dialog" aria-labelledby="logout-title" aria-modal="true">
+            <div class="h-logout-toast relative" data-animation="scaleIn">
+                <button type="button" onclick="closeLogoutModal()" class="absolute top-4 right-4 text-white bg-transparent border-none"
+                    aria-label="Close modal">x
+                </button>
+                <div class="text-center md:text-left">
+                    <h3 id="logout-title" class="h-toast-head">Are you sure you want to logout?</h3>
+                </div>
+                <div class="h-toast-btn-wrap flex gap-3 mt-6">
+                    <button type="button" onclick="closeLogoutModal()" class="btn-primary !h-[48px] flex-1">Cancel</button>
+                    <button type="button" onclick="processLogout()" class="btn-skip !h-[48px] flex-1 !text-[#B092FF] !border-[#B092FF]">Log Out</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="../js/navbar.js"></script>
+    <script src="../js/profile.js"></script>
+    <script src="../js/save.js"></script>
+</body>
+</html>

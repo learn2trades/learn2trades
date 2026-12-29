@@ -1,0 +1,5 @@
+ALTER TABLE `users`
+  ADD COLUMN `blocked_at` DATETIME(3) NULL;
+
+ALTER TABLE `packages`
+  ADD COLUMN `hsn_sac_code` VARCHAR(20) NOT NULL DEFAULT '998361';

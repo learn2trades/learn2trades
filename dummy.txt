@@ -1,1 +1,27 @@
+
+Github fork link:
 https://github.com/learn2trades/learn2trades/compare/main...SaKir143:learn2trades:main
+
+
+
+
+
+
+ADMIN Panel Webapp (use same login page):
+Set default admin login credentials
+name: admin
+login id: corporate
+password: 1234567890
+
+
+Login
+
+Two-factor verification
+Set up your authenticator with this secret: 3SPFXHJEXJGE6LSOZYF3
+
+USER SIDE WEBAPP:
+Set default user (company's top id):
+User Name: Learn2Trades
+User ID: LT0000001
+User Email: learn2trades.com@gmail.com
+Password: 12345678

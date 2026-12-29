@@ -23,6 +23,14 @@ const environmentSchema = z.object({
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
   JWT_REFRESH_SECRET: z.string().min(32),
+  KYC_ENCRYPTION_KEY: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().regex(/^[\da-fA-F]{64}$/).optional(),
+  ),
+  BONUS_PLATFORM_FEE_PERCENT: z.coerce.number().int().min(0).max(100).default(10),
+  WITHDRAWAL_DEDUCTION_PERCENT: z.coerce.number().int().min(0).max(100).default(5),
+  WITHDRAWAL_MINIMUM_PAISE: z.coerce.number().int().min(1).default(50_000),
+  WITHDRAWAL_STEP_PAISE: z.coerce.number().int().min(1).default(50_000),
 });
 
 export function validateEnvironment(environment: NodeJS.ProcessEnv) {

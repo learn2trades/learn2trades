@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<meta http-equiv="content-type" content="text/html;charset=utf-8" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Learn 2 TradeX</title>
+    <link rel="stylesheet" href="/assets/css/output.css">
+    <link rel="stylesheet" href="/assets/css/custom-styles.css">
+</head>
+
+<body>
+    <div class="app-container-home mx-auto min-h-screen flex flex-col">
+        <div class="flex items-center mb-6 mt-2 px-1" data-animation="fadeInDown"><button onclick="history.back()"
+                class="w-8 h-8 flex items-center justify-center icon-btn"><img src="../assets/icons/arrow-left.svg"
+                    class="w-5 h-5" alt="back"></button>
+            <h1 class="h-title-reset mx-auto" data-animation="fadeInDown">Support</h1><button
+                class="w-8 h-8 flex items-center justify-center icon-btn" data-animation="fadeInDown"><img
+                    src="../assets/icons/more.svg" class="w-5 h-5" alt="menu"></button>
+        </div>
+        <div id="chatBox" class="flex-1 flex flex-col gap-4 overflow-y-auto no-scrollbar px-4 pb-4"
+            data-animation="fadeInUp">
+            <div class="flex flex-col items-end gap-1 self-stretch" data-animation="fadeInUp">
+                <div class="chat-msg-sent" data-animation="fadeInRight">
+                    <p class="text-chat-sent">Hello, I was charged twice for the course "Professional Web Development
+                        Course". Can you help me with a refund?</p>
+                </div><span class="text-chat-time text-right">8:12 Am</span>
+            </div>
+            <div class="flex flex-col items-start gap-1" data-animation="fadeInUp">
+                <div class="chat-msg-received" data-animation="fadeInLeft">
+                    <p class="text-chat-received">Hi! Thanks for reaching out. Let me check your payment details. One
+                        moment, please.</p>
+                </div>
+            </div>
+            <div class="flex flex-col items-start gap-1" data-animation="fadeInUp">
+                <div class="chat-msg-received" data-animation="fadeInLeft">
+                    <p class="text-chat-received">I see that two payments were made for the same course on March 24,
+                        2025. I've initiated a refund for the duplicate charge.</p>
+                </div><span class="text-chat-time">8:12 Am</span>
+            </div>
+            <div class="flex flex-col items-end gap-1 self-stretch" data-animation="fadeInUp">
+                <div class="chat-msg-sent" data-animation="fadeInRight">
+                    <p class="text-chat-sent">Great, thank you! Will I get a confirmation email?</p>
+                </div><span class="text-chat-time text-right">8:12 Am</span>
+            </div>
+        </div>
+        <div class="pb-6 pt-2 bg-transparent">
+            <div class="chat-input-wrap" data-animation="slideInUp">
+                <div class="flex items-center gap-2 flex-1"><img src="../assets/icons/file.svg"
+                        class="w-5 h-5 cursor-pointer icon-btn" alt="file"> <input type="text" id="chatInput"
+                        placeholder="Write a reply"
+                        class="bg-transparent outline-none w-full text-[#9AA4B2] font-['Manrope'] text-[14px] font-medium tracking-[-0.28px]">
+                </div><button onclick="sendMessage()"
+                    class="w-[50px] h-[50px] rounded-full bg-primary shrink-0 flex items-center justify-center icon-btn"
+                    data-animation="scaleIn"><img src="../assets/icons/send.svg" class="w-6 h-6" alt="send"></button>
+            </div>
+        </div>
+    </div>
+    <script src="../js/save.js"></script>
+    <script src="../js/support.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+    <meta http-equiv="content-type" content="text/html;charset=utf-8" />
+
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Learn 2 TradeX</title>
+        <link rel="stylesheet" href="/assets/css/output.css">
+        <link rel="stylesheet" href="/assets/css/custom-styles.css">
+    </head>
+
+    <body>
+        <div class="app-container-home">
+            <header class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-3">
+                    <a href="profile.html" aria-label="Profile">
+                        <img src="../assets/images/logo.svg" alt="learn2tradex" class="profile-img">
+                    </a>
+                    <div>
+                        <h1 class="Splash-h1 text-base">Welcome <span class="span-hader">[user_name]</span></h1>
+                        <p class="label-reset">[user_id]</p>
+                    </div>
+                </div>
+                <div class="flex gap-4">
+                    <a href="/logout" class="icon-btn" aria-label="Logout">
+                        <img class="w-6 h-6" src="../assets/icons/shutdown-icon.svg" alt="Logout icon">
+                    </a>
+                </div>
+            </header>
+            <main>
+                
+                <section class="promo-banner mb-4"
+                    aria-labelledby="offer-title">
+                    <div class="w-full max-w-[425px] text-start">
+                        <h2 id="offer-title" class="text-selected-bold mb-[3px]">Get up to 50% Bonus on All Courses! </h2>
+                        <p class="p-desc-home">Upgrade your skills with Learn 2 TradeX. Refer Your Friends and Earn Rewards. </p>
+                        <a href="#" class="bg-[#743FFE] text-[#EEF2F6] px-4 py-2 rounded-lg text-sm font-bold shadow-md">Refer Now</a>
+                        <a href="#" class="bg-[#743FFE] text-[#EEF2F6] px-4 py-2 rounded-lg text-sm font-bold shadow-md">Share Link</a>
+                    </div>
+                    <div class="w-20 h-20 flex-shrink-0">
+                        <img src="../assets/images/image_offer_banner.png" alt="Offer Banner"
+                            class="w-full h-full object-contain">
+                    </div>
+                </section>
+
+                <!--Active Package Sections starts here-->
+                <section class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h2 id="featured-title" class="h2-section">
+                            Active Packages!
+                        </h2>
+                    </div>
+                    <div class="relative z-10 w-full flex flex-col items-center">
+                        <div id="card-carousel" class="flex w-full gap-2 snap-x snap-mandatory items-center overflow-x-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                            <article class="bg-[#1C1C1C] w-[calc(50%-6px)] shrink-0 snap-start rounded-2xl relative overflow-hidden">
+                                <img src="../assets/icons/bookmark-select.svg"
+                                    alt="Bookmark"
+                                    class="bookmark-img absolute top-[12px] right-[12px] z-10"
+                                    onclick="toggleLocalBookmark(this, event)"
+                                    data-bookmarked="false"> 
+                                <div aria-label="Starter Pack Course" class="block">
+                                    <img src="../assets/images/pic4.png" class="w-full h-[100px] object-cover" alt="Starter Pack">
+                                    <div class="p-2.5">
+                                        <p class="text-[13px] font-semibold text-white truncate">Starter Pack</p>
+                                        <div class="flex justify-between text-[10px] text-[#9AA4B2]">
+                                            <span class="truncate pr-1">Learn 2 TradeX</span> 
+                                            <span class="shrink-0">👥 4.5k</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-[12px] font-bold text-[#B092FF]">₹ 599/-</span>
+                                            <span class="text-yellow-500 text-[10px]">⭐ 4.9</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                            <article class="bg-[#1C1C1C] w-[calc(50%-6px)] shrink-0 snap-start rounded-2xl relative overflow-hidden">
+                                <img src="../assets/icons/bookmark-select.svg" alt="Bookmark"
+                                    class="bookmark-img absolute top-[12px] right-[12px] z-10"
+                                    onclick="toggleLocalBookmark(this, event)"
+                                    data-bookmarked="false"> 
+                                <div aria-label="Intern Package Course" class="block">
+                                    <img src="../assets/images/pic5.png"
+                                        class="w-full h-[100px] object-cover"
+                                        alt="Intern Package">
+                                    <div class="p-2.5">
+                                        <p class="text-[13px] font-semibold text-white truncate">Intern Package</p>
+                                        <div class="flex justify-between text-[10px] text-[#9AA4B2]">
+                                            <span class="truncate pr-1">Learn 2 Tradex</span> 
+                                            <span class="shrink-0">👥 2.8k</span>
+                                        </div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-[12px] font-bold text-[#B092FF]">₹ 1199/-</span>
+                                            <span class="text-yellow-500 text-[10px]">⭐ 4.9</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                            <article class="bg-[#1C1C1C] w-[calc(50%-6px)] shrink-0 snap-start rounded-2xl relative overflow-hidden">
+                                <img src="../assets/icons/bookmark-select.svg"
+                                    alt="Bookmark"
+                                    class="bookmark-img absolute top-[12px] right-[12px] z-10"
+                                    onclick="toggleLocalBookmark(this, event)"
+                                    data-bookmarked="false"> 
+                                <div aria-label="Explorer Package Course" class="block">
+                                    <img src="../assets/images/recommended3.png"
+                                        class="w-full h-[100px] object-cover"
+                                        alt="Explorer Package">
+                                    <div class="p-2.5">
+                                        <p class="text-[13px] font-semibold text-white truncate">Explorer Package</p>
+                                        <div
+                                            class="flex justify-between text-[10px] text-[#9AA4B2]">
+                                            <span class="truncate pr-1">Learn 2 TradeX</span> 
+                                            <span class="shrink-0">👥 950</span></div>
+                                        <div class="flex justify-between items-center">
+                                            <span class="text-[12px] font-bold text-[#B092FF]">₹ 2499/-</span>
+                                            <span class="text-yellow-500 text-[10px]">⭐ 4.9</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </article>
+                        </div>
+                        <div class="flex items-center gap-2 mt-2"><span
+                                id="dot-0"
+                                class="h-2 w-6 rounded-full bg-primary transition-all duration-300"></span>
+                            <span id="dot-1"
+                                class="h-2 w-2 rounded-full bg-white/20 transition-all duration-300"></span>
+                            <span
+                                id="dot-2"
+                                class="h-2 w-2 rounded-full bg-white/20 transition-all duration-300"></span>
+                        </div>
+                    </div>
+                </section>
+                <!--Active Package Sections ends here-->
+
+                <!--upcoming Package Sections starts here-->
+                <section aria-labelledby="upcoming-title">
+                    <div class="flex justify-between items-center mb-[10px]">
+                        <h2 id="upcoming-title" class="h2-section">Upcomings</h2>
+                    </div>
+                    <div class="flex flex-col gap-3 mb-4">
+                        <a href="course-details.html" class="session-item-home relative block">
+                            <img src="../assets/icons/bookmark-select.svg"
+                                alt="Bookmark absolute top-[12px] right-[12px] z-10"
+                                class="wishlist-bookmark absolute top-[12px] right-[12px] z-10"
+                                onclick="toggleLocalBookmark(this, event)"
+                                data-bookmarked="false">
+                            <div class="flex gap-4 items-center">
+                                <img class="upcomming-img" src="../assets/images/Pic2.png" alt="Python Session">
+                                <div class="flex-1">
+                                    <h3 class="p-desc text-start text-white">Mastery Package </h3>
+                                    <p class="text-[#9AA4B2] text-[10px]">Learn 2 TradeX</p>
+                                    <div class="flex justify-between gap-4 items-center mt-2">
+                                        <span class="font-bold text-[#BDBDBD]">₹ 5999/-</span>
+                                        <span class="join-btn inline-block text-center cursor-pointer">Upgrade Now</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                </section>
+                <!--upcoming Package Sections ends here-->
+
+
+
+                
+            </main>
+        </div>
+        <script src="../js/save.js"></script>
+        <script src="../js/searchBar.js"></script>
+        <script src="../js/navbar.js"></script>
+        <script src="../js/welcomeCaorajol.js"></script>
+        <script src="../js/profile.js"></script>
+    
+    </body>
+</html>

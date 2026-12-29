@@ -41,6 +41,7 @@ export function Footer() {
               fill
               sizes="(max-width: 767px) 100vw, 50vw"
               className="footer-logo__image"
+              loading="eager"
             />
           </div>
         </div>

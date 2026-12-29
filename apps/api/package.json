@@ -16,6 +16,12 @@
     "test:mariadb-concurrency": "node -r dotenv/config ../../node_modules/jest/bin/jest.js --config ../../jest.config.cjs --runInBand --runTestsByPath src/lib/transaction.integration.spec.ts",
     "test:mariadb-registration": "node scripts/test-registration-mariadb.cjs",
     "test:mariadb-auth": "node scripts/test-auth-mariadb.cjs",
+    "test:mariadb-member": "node scripts/test-member-mariadb.cjs",
+    "test:mariadb-wallets": "node scripts/test-wallets-mariadb.cjs",
+    "test:mariadb-matrix": "node scripts/test-matrix-mariadb.cjs",
+    "matrix:test-data": "tsx scripts/matrix-test-data.ts",
+    "test:mariadb-content": "node -r dotenv/config ../../node_modules/jest/bin/jest.js --config ../../jest.config.cjs --runInBand --runTestsByPath src/services/content.spec.ts src/routes/content.integration.spec.ts",
+    "test:mariadb-library": "node scripts/test-library-mariadb.mjs",
     "test:auth-migration-empty": "node scripts/test-auth-migration-empty.cjs"
   },
   "prisma": {
@@ -37,10 +43,11 @@
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "morgan": "^1.12.1",
+    "multer": "^2.5.0",
     "mysql2": "^3.27.0",
     "nodemailer": "^11.1.0",
+    "pdf-lib": "^1.17.1",
     "prisma": "^6.19.1",
-    "razorpay": "^2.9.9",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "zod": "^4.6.7"
@@ -56,6 +63,7 @@
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
+    "@types/multer": "^2.3.0",
     "@types/node": "^24.10.0",
     "@types/nodemailer": "^8.0.2",
     "tsx": "^4.23.0",

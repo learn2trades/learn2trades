@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<meta http-equiv="content-type" content="text/html;charset=utf-8" />
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Learn 2 TradeX</title>
+    <link rel="stylesheet" href="/assets/css/output.css">
+    <link rel="stylesheet" href="/assets/css/custom-styles.css">
+</head>
+
+<body>
+    <div class="app-container-home min-h-screen flex flex-col pb-10">
+        <header class="flex items-center mb-6 mt-2 px-1"><button onclick="history.back()"
+                class="w-8 h-8 flex items-center justify-center bg-transparent border-none cursor-pointer"><img
+                    src="../assets/icons/arrow-left.svg" class="w-5 h-5" alt="back"></button>
+            <h1 class="h-title-reset mx-auto pr-8 text-white font-medium text-lg">My Team</h1>
+        </header>
+        <main>
+            <section class="promo-banner mb-4"
+                    aria-labelledby="offer-title">
+                    <div class="w-full max-w-[425px] text-start">
+                        <h2 id="offer-title" class="text-selected-bold mb-[3px]">Get up to 50% Bonus on All Courses! </h2>
+                        <p class="p-desc-home">Upgrade your skills with Learn 2 TradeX. Refer Your Friends and Earn Rewards. </p>
+                        <a href="#" class="bg-[#743FFE] text-[#EEF2F6] px-4 py-2 rounded-lg text-sm font-bold shadow-md">Refer Now</a>
+                        <a href="#" class="bg-[#743FFE] text-[#EEF2F6] px-4 py-2 rounded-lg text-sm font-bold shadow-md">Share Link</a>
+                    </div>
+                    <div class="w-20 h-20 flex-shrink-0">
+                        <img src="../assets/images/image_offer_banner.png" alt="Offer Banner"
+                            class="w-full h-full object-contain">
+                    </div>
+                </section>
+
+                <div class="grid grid-cols-2 w-full items-start gap-3 mb-4">
+                    
+                    <div class="bg-[#0f172a] rounded-2xl relative overflow-hidden">
+                        <div class="p-2.5">
+                            <p class="text-[13px] font-semibold mb-1 text-white truncate">Starter Team</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-[15px] font-bold text-[#B092FF]">🌚 0</span>
+                                <span class="text-yellow-500 text-[15px]">🌞 0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#0f172a] rounded-2xl relative overflow-hidden">
+                        <div class="p-2.5">
+                            <p class="text-[13px] font-semibold mb-1 text-white truncate">Intern Team</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-[15px] font-bold text-[#B092FF]">🌚 0</span>
+                                <span class="text-yellow-500 text-[15px]">🌞 0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#0f172a] rounded-2xl relative overflow-hidden">
+                        <div class="p-2.5">
+                            <p class="text-[13px] font-semibold mb-1 text-white truncate">Explorer Team</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-[15px] font-bold text-[#B092FF]">🌚 0</span>
+                                <span class="text-yellow-500 text-[15px]">🌞 0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#0f172a] rounded-2xl relative overflow-hidden">
+                        <div class="p-2.5">
+                            <p class="text-[13px] font-semibold mb-1 text-white truncate">Mastery Team</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-[15px] font-bold text-[#B092FF]">🌚 0</span>
+                                <span class="text-yellow-500 text-[15px]">🌞 0</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    
+
+                    
+                    
+                </div>
+
+
+            <section class="mb-6 px-1">
+                <div class="search-bar-wrap flex items-center gap-3 bg-[#2D2050] px-4 py-2 rounded-xl border border-white/5">
+                    <img src="../assets/icons/Search.svg" class="w-5 h-5 opacity-60" alt=""> 
+                    <input type="text" id="instructorSearch" placeholder="Search by name or role..."
+                        class="bg-transparent flex-1 outline-none text-white text-sm py-1">
+                </div>
+            </section>
+            <section id="instructorList" class="flex flex-col gap-3 px-1">
+
+                <!--Active Direct referral Member Card-->
+                <a href="#" class="instructor-card flex items-center gap-4 bg-[#1a1333] p-3 rounded-2xl border border-white/5 active:scale-[0.98] transition-transform cursor-pointer"><img
+                        src="../assets/images/logo.svg" class="w-10 h-10 rounded-full border border-[#7B48FF]/50 object-cover" alt="">
+                    <div class="flex-1">
+                        <h3 class="instructor-name text-white font-bold text-base">[user_name]</h3>
+                        <p class="instructor-role text-gray-400 text-xs">[user_id]</p>
+                        <p class="instructor-role text-green-500 text-xs">Active</p>
+                    </div>
+                    <div class="cursor-pointer">
+                        <img src="../assets/icons/home-Arrow.svg" class="w-5 h-5 opacity-40" alt="">
+                    </div>
+                </a>
+
+                <!--Inactive Direct referral Member Card-->
+                <a href="#" class="instructor-card flex items-center gap-4 bg-[#1a1333] p-3 rounded-2xl border border-white/5 active:scale-[0.98] transition-transform cursor-pointer"><img
+                        src="../assets/images/logo.svg" class="w-10 h-10 rounded-full border border-[#7B48FF]/50 object-cover" alt="">
+                    <div class="flex-1">
+                        <h3 class="instructor-name text-white font-bold text-base">[user_name]</h3>
+                        <p class="instructor-role text-gray-400 text-xs">[user_id]</p>
+                        <p class="instructor-role text-red-500 text-xs">Inactive</p>
+                    </div>
+                    <div class="cursor-pointer">
+                        <img src="../assets/icons/home-Arrow.svg" class="w-5 h-5 opacity-40" alt="">
+                    </div>
+                </a>
+
+
+                
+                
+            </section>
+            <section id="noResult" class="hidden flex flex-col items-center justify-center mt-20 opacity-60"><img
+                    src="../assets/images/noMessage.png" class="w-32 mb-4" alt="">
+                <p class="text-white text-sm">No Team Members found</p>
+            </section>
+        </main>
+    </div>
+    <script src="../js/all-instructors.js"></script>
+    <script src="../js/navbar.js"></script>
+</body>
+
+</html>

@@ -42,6 +42,21 @@ describe("validateEnvironment", () => {
     expect(errorMessage).not.toContain("private-value");
   });
 
+  it("accepts only a 32-byte hexadecimal KYC encryption key when configured", () => {
+    expect(
+      validateEnvironment({ ...validEnvironment, KYC_ENCRYPTION_KEY: "" }).KYC_ENCRYPTION_KEY,
+    ).toBeUndefined();
+    expect(
+      validateEnvironment({
+        ...validEnvironment,
+        KYC_ENCRYPTION_KEY: "c".repeat(64),
+      }).KYC_ENCRYPTION_KEY,
+    ).toBe("c".repeat(64));
+    expect(() =>
+      validateEnvironment({ ...validEnvironment, KYC_ENCRYPTION_KEY: "not-a-key" }),
+    ).toThrow("KYC_ENCRYPTION_KEY");
+  });
+
   it("rejects invalid registration e-mail-domain configuration", () => {
     expect(() =>
       validateEnvironment({

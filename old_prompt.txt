@@ -1,0 +1,350 @@
+Learn 2 Trades: Copilot Agent Build Prompts
+25 December 2026 · Run one prompt per part, in order. Each includes building and testing. Move on only when the tests pass.
+Not built yet: matrix bonus amounts, triggers, depth limits and re-entry; payout cycle, charges and other withdrawal rules beyond the Rs. 500 minimum. Matrix placement and tree views are included.
+Before you start: have test keys for Razorpay, Hostinger SMTP, private S3-compatible storage and a video streaming service. Put secrets in .env, never in a prompt.
+
+___________________________________________
+
+Part 0. Project rules
+You are a senior full-stack developer building "Learn 2 Trades", a website selling eBooks and pre-recorded videos on trading and share markets.
+
+Create .github/copilot-instructions.md containing all the rules below, and an empty memory.txt in the project root. Write no application code yet.
+
+STACK
+- Monorepo: apps/web (Next.js + TypeScript, member and admin UI), apps/api (NestJS REST), packages/shared (types, validation).
+- MariaDB 12.3 with Prisma. phpMyAdmin is only for viewing the database.
+- Background work: a MariaDB jobs table processed through a cron-triggered endpoint. Do not use Redis or long-running workers.
+- Payments: Razorpay. E-mail: Hostinger SMTP. Hosting: Hostinger Business web hosting (Node.js apps, which stop when idle).
+
+RULES
+- Store money as integer paise. Store time in UTC, display in IST.
+- Validate on the server. Check permissions on every endpoint.
+- Never commit secrets. Keep .env.example current.
+- Payment, bonus and placement operations must be transactional and idempotent.
+- Use the shared transaction helper for payment, bonus, refund, withdrawal and
+  placement database work. Retry callbacks may run more than once: do not make payment,
+  email or other external calls inside them. Keep MariaDB 12.3's
+  `innodb_snapshot_isolation` enabled.
+- Write tests for business rules. Do not invent business rules; ask me.
+- Do NOT build matrix bonus amounts, triggers, depth limits or re-entry, or payout cycle, charges or withdrawal processing beyond a Rs. 500 minimum request.
+- Read memory.txt before every task. Append date, task, files changed, decisions and pending items.
+
+TESTING (before you finish)
+Check that the instructions file has every stack item and rule, memory.txt exists and no application code was written. Fix gaps, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+Part 1. Project setup
+Read .github/copilot-instructions.md and memory.txt.
+
+Set up the monorepo with npm workspaces: apps/web, apps/api, packages/shared.
+- Use the current Node.js LTS version that Hostinger supports.
+- TypeScript strict mode, ESLint, Prettier, Jest.
+- API: config validation, global error format, request logging without personal data, /api/health.
+- Web: responsive layout, theme, reusable form, table and dialog components.
+- .env.example, .gitignore, README with local run steps.
+Acceptance: install, lint, test and build all pass, and web calls /api/health.
+
+TESTING (before you finish)
+From a clean clone run install, lint, type check, test and build. Check /api/health from the web app, a clear error for a missing environment variable, and that no .env file is tracked by Git.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+Part 2. Database
+Read .github/copilot-instructions.md and memory.txt.
+
+Design the MariaDB 12.3 database with Prisma: schema, migrations, indexes and seed script. Use InnoDB and utf8mb4. Keep `innodb_snapshot_isolation` enabled.
+
+TABLES
+- users: id, user_id (unique), full_name, mobile, email, password_hash, referral_code (unique), sponsor_id (self FK), level 0-4, status (inactive/active), must_change_password, created_at
+- admins: id, name, login_id (unique), email, password_hash, totp_secret, must_change_password
+- sessions, password_reset_tokens (store token hashes only)
+- packages: level, name, price_paise, gst_rate
+- orders, payments (unique gateway references), webhook_events (unique event id), invoices, refunds
+- content_items, package_content, content_access (user_id, order_id, content_id, first_accessed_at)
+- bonus_rules: type, amount_paise, enabled, effective_from
+- ledger_entries: beneficiary_id, type, amount_paise, source_order_id, rule_id, status (pending/available/washed_out/cancelled), available_at, reverses_id
+- matrix_nodes: tier 1-4, user_id, parent_id, side, sequence_no
+- kyc_profiles (encrypted PAN and bank data, plus a keyed PAN hash for grouping)
+- withdrawal_requests: user_id, amount_paise, status (requested), created_at
+- consents, audit_logs, jobs (type, payload, run_at, attempts, status, locked_at, unique key)
+
+CONSTRAINTS
+- email, mobile and PAN are NOT unique: one person may hold several accounts.
+- Unique: matrix (tier, user_id), (tier, parent_id, side), (tier, sequence_no); ledger (source_order_id, type, beneficiary_id).
+- Ledger amounts are never edited or deleted. Only status and available_at may change.
+
+SEED (read passwords from environment variables, hash with Argon2id, force change at first login)
+- Packages incl. GST: Starter 599, Intern 1199, Explorer 2499, Mastery 5999 rupees. GST rate configurable, placeholder 18.
+- Bonus rules in rupees: Starter 250, Intern 250, Explorer 750, Mastery 2250.
+- Admin: name admin, login id corporate, initial password asdf1234.
+- Root member: Learn2Trades, LT0000001, learn2trades.com@gmail.com, initial password LT123456, level 4, active, node 1 in all four matrix tiers.
+The seed must be safe to run twice.
+
+TESTING (before you finish)
+Using the local MariaDB 12.3 test database `learn2trades_test` from `apps/api/.env`, confirm `SELECT VERSION()` and that `innodb_snapshot_isolation` is enabled. Apply migrations and run the seed twice. Do not reset or touch any other database. Verify seeded data, four root matrix nodes, no duplicates and hashed passwords. Duplicate user_id, referral_code and matrix slots must fail; duplicate email and mobile must succeed.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+Part 3. Referral links and registration
+Read .github/copilot-instructions.md and memory.txt.
+
+Build registration (API and UI). Registration is only possible through a referral link <url>/<code>.
+- Code: 7 lowercase letters/digits with at least one digit, secure random, unique.
+- User ID: "LT" + 7 random digits, 0000001-9999999, unique, LT0000001 reserved. Retry on collision.
+- Valid code of an ACTIVE member opens signup showing the sponsor name. Otherwise show an error and no form.
+- Fields, all required: Full Name; Mobile (+91 default, 10 digits starting 6-9); E-mail (only @gmail.com, @yahoo.com, @hotmail.com, @outlook.com, list configurable); Password (min 8); Confirm Password; terms consent checkbox.
+- On Sign Up, one transaction creates the inactive user, IDs, sponsor link and consent record. Show and e-mail the User ID.
+- The same e-mail, mobile or person may register again, including under their own link.
+- Rate limit the endpoints.
+Test every validation and the inactive-sponsor case.
+
+TESTING (before you finish)
+Automate: valid, unknown and inactive referral codes; every field rule including allowed and blocked e-mail domains; missing consent; password mismatch; double submit; ID and code collision retry; repeat registration with the same e-mail and mobile; rate limiting.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+The project now uses MariaDB 12.3, and Part 2 is complete and merged. Work directly on the main branch. SMTP is not configured yet: put e-mail behind a mailer interface, use a fake mailer in development and tests, and list real Hostinger SMTP testing as pending in memory.txt. Use a test database for automated tests. Keep the GitHub build workflow passing. Do not commit or push; I will do that after reviewing.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+________________________________
+
+Part 4. Login and password recovery
+Read .github/copilot-instructions.md and memory.txt.
+
+Build one login page for members and admins.
+- Login ID + password with show/hide eye button. LT IDs are members; others are admins. Role decides the app.
+- Secure httpOnly cookies, CSRF protection. "Remember me" uses a rotating, revocable 30-day token.
+- Forced password change at first login for seeded accounts. TOTP two-factor for admins.
+- Forgot password: user enters the registered e-mail; send a separate single-use 30-minute link for EACH account on it, labelled with the User ID. Same response whether or not the e-mail exists.
+- A reset ends all sessions. Rate limit failed logins. Logout.
+Test token expiry, reuse and the shared e-mail case.
+
+TESTING (before you finish)
+Test member and admin login, wrong password, rate limit, eye button, remember me, logout, forced password change, admin two-factor, member access to admin APIs (must fail), expired and reused reset links, unknown and shared e-mails, and session revocation.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+_______________________________
+
+Part 5. Packages and content management
+Read .github/copilot-instructions.md and memory.txt.
+
+Build admin content management and the member package page.
+- Each of the four packages has its own separate set of materials. Starter: 3 eBooks. Intern: 6 eBooks. Explorer: videos + 3 eBooks. Mastery: videos + 6 eBooks.
+- Admin uploads eBooks to private S3-compatible storage and videos to the streaming provider (behind an adapter interface), then assigns them to packages. Titles come from the admin, so use placeholders in development.
+- Validate file type and size. Never expose public file URLs.
+- Member sees all packages with full prices; only level + 1 can be bought.
+
+TESTING (before you finish)
+Upload valid, oversized and wrong-type files and assign materials to each package. Confirm only admins manage content, no file has a public URL, and only level + 1 is purchasable.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+__________________________
+
+Part X. Payments and upgrades
+Read .github/copilot-instructions.md and memory.txt.
+
+Integrate Razorpay.
+- Purchases are strictly Starter > Intern > Explorer > Mastery. Server rejects skipping or repeats.
+- Each upgrade charges the FULL price of the new package.
+- Activate only after a signature-verified webhook confirms capture, never from the browser redirect.
+- One transaction: record payment, set level, set active, close the refund right on the earlier order, create bonuses (Part 8 service, stub for now), queue jobs.
+- Use the shared transaction helper for database work. Keep Razorpay and email calls outside the retryable callback.
+- Duplicate or out-of-order webhooks must be harmless. Add reconciliation for missed webhooks.
+- Generate a GST invoice PDF and e-mail it.
+
+TESTING (before you finish)
+Use Razorpay test keys only. Test successful, failed and abandoned payments; invalid signature; duplicate, delayed and missed webhooks; level skipping; repeat purchase; simultaneous orders; full-price upgrades; invoice totals and GST.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+Part 6: Wallets, QR top-up and package activation. Read the project instructions and memory.txt. Work on main. If any earlier QR purchase work exists, convert it to this design. No Razorpay now.
+
+WALLETS (integer paise, ledger based, balance never negative)
+1. MAIN wallet: QR top-ups and transfers from the member's own Withdraw wallet. Used only to buy packages for self or other members. No withdrawal and no transfer to another member.
+2. WITHDRAW wallet: all available bonuses. Member can request withdrawal (minimum Rs. 500, request only, amount reserved) or transfer to their own Main wallet (instant, one way). Pending bonuses cannot be used.
+
+QR TOP-UP
+- Member enters an amount, scans a locally generated company UPI QR, then submits UTR and screenshot. Call it "Add money".
+- Admin checks the bank statement, then approves or rejects with a reason. Credit only on approval. UTR is unique. Screenshots are private.
+
+ACTIVATION
+- Self, or another member by User ID: show their name and next package, then confirm.
+- Levels stay in order, full price, paid from the payer's Main wallet.
+- Bonuses go to the activated member's SPONSOR, not the payer.
+- One transaction with the retry helper: debit, set level and status, store payer and recipient, close the earlier refund right, call the bonus service (stub until Part 8), queue GST invoice and jobs.
+
+REFUND (build in Part 9)
+- Within 24 hours of activation, before the recipient downloads or watches. Money returns to the payer's Main wallet, never as cash.
+
+TESTING
+Double approval, duplicate UTR, insufficient balance, simultaneous purchases and transfers from one wallet, level skipping, activating another member, pending bonus use, withdrawal of 499 and 500, access by other members, ledger reconciliation. Use the test database. Fix failures, report pass or fail, stop dev servers. Do not commit or push.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+
+
+
+___________________________________________
+
+Part 7. Library and content access
+Read .github/copilot-instructions.md and memory.txt. Work on main.
+
+Part 7: Build the member library.
+- Members see the materials of every package activated for them and not refunded, whoever paid. The payer gets no access.
+- eBooks: watermark with the member's User ID, short-lived download link. Videos: signed, expiring playback.
+- While an order is still within 24 hours of activation, warn that downloading or playing ends the refund right. On confirm, record content_access BEFORE issuing the link.
+- Check ownership on every request.
+- Use the fake storage and video adapters.
+
+TESTING
+Access with and without ownership, payer access to the recipient's content (must fail), another member's content id, expired links, watermark, warning, cancel recording nothing, access record saved before the link. Use the test database, fix failures, report pass or fail, stop dev servers. Do not commit or push.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+Part 8: Referral bonuses. Read the project instructions and memory.txt. Work on main. Reuse the existing wallets and ledger.
+
+- Call the bonus service inside the activation transaction. Sponsor = the ACTIVATED member's sponsor, whoever paid.
+- Starter bonus Rs. 250 on the member's Starter activation AND each later upgrade; sponsor must be active.
+- Intern Rs. 250 (sponsor level 2 or higher), Explorer Rs. 750 (level 3 or higher), Mastery Rs. 2250 (level 4), when the member moves to that level.
+- Check eligibility at activation. If not eligible, record washed_out: never paid later.
+- Self-referral earns as normal.
+- Eligible bonuses are pending for 24 hours, then released to the WITHDRAW wallet by an idempotent job run through a secret-protected cron endpoint.
+- Show pending, available and history to the member.
+
+TESTING
+Every member level against every sponsor level, inactive sponsor, washed-out stays unpaid after upgrade, payer is not sponsor, release before and after 24 hours, repeated activation and job calls, pending money cannot be spent or withdrawn, unauthorized cron call. Use the test database, fix failures, report pass or fail, stop dev servers. Do not commit or push.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+
+___________________________________________
+
+
+Part 9. Refunds and chargebacks
+Read .github/copilot-instructions.md and memory.txt.
+
+Build refunds.
+- Use the shared transaction helper for refund database work; keep Razorpay calls outside the retryable callback.
+- Allowed only if: within 24 hours of capture, it is the member's latest purchase, and no eBook was downloaded and no video started from that package.
+- Block race conditions between a refund request and content access.
+- Refund through Razorpay. On success: cancel that order's pending bonuses, return level to previous, Starter refund makes the account inactive, cancel its pending jobs, create a credit note.
+- A gateway chargeback after release creates reversing ledger entries, even if the balance goes negative; flag it to admin.
+Test each rejection reason and repeated webhooks.
+
+TESTING (before you finish)
+Test refunds just before and after 24 hours, after an eBook download or video start, for an earlier package, racing with content access, Razorpay failure, repeated webhook, Starter refund and chargeback after release.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+Part 10. Matrix placement and tree view
+Read .github/copilot-instructions.md and memory.txt.
+
+Build ONLY 2-matrix placement and viewing for four tiers. No matrix bonus calculation.
+- Use the shared transaction helper for placement database work; keep external calls outside its retryable callback.
+- Place after the 24-hour window, processing orders in payment capture time order (tie: payment id). Skip refunded orders. A later order must not overtake an earlier one.
+- Tier 1 Builder (Starter): breadth-first, left to right, first free slot under the sponsor's node. If the sponsor has no node, use the nearest upline that has one.
+- Tier 2 Booster (Intern), Tier 3 Leader (Explorer), Tier 4 Legacy (Mastery): company-wide queue. Position n has parent floor(n/2); even n = left, odd n = right. Root is 1.
+- One placement at a time per tier, using database locking. Never use two slots or two nodes for one user.
+- Cron calls a secret-protected endpoint every few minutes to run due jobs, with retries.
+- Member and admin tree views with lazy loading.
+Test concurrency, spillover and a large tree.
+
+TESTING (before you finish)
+Test no placement before 24 hours, refunded orders skipped, capture-time order, Tier 1 spillover and upline fallback, Tiers 2 to 4 parent and side, concurrent and retried jobs, unauthorized cron calls and a 10,000-member tree. Confirm no matrix bonus is created.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+Part 11. Member dashboard
+Read .github/copilot-instructions.md and memory.txt.
+
+Build the responsive member app: dashboard (package, next upgrade, earnings), referral link with copy and share (active members only), direct team list, library, matrix trees, wallet, orders, invoices, refund button when eligible, profile, password change, KYC capture (PAN, bank; encrypted and masked), support and grievance form.
+Members see only their own data. Show no income or trading profit promises.
+
+TESTING (before you finish)
+On mobile and desktop widths test every screen with empty, loading and error states, referral link hidden for inactive members, refund button only when eligible, masked PAN and bank data, and no access to other members’ data by changing ids.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+Part 12. Admin panel
+Read .github/copilot-instructions.md and memory.txt.
+
+Build the admin app: dashboard, member search and detail, content, orders and refunds, referral bonus settings (effective-dated), ledger (including washed_out), withdrawal requests (read only), matrix explorer, linked-accounts report (same PAN, mobile or e-mail, and self-referrals), grievances, sales and bonus reports with CSV export, audit log.
+No direct balance editing. Audit every admin change. Protect CSV exports against formula injection.
+
+TESTING (before you finish)
+Test every admin screen and filter, member tokens rejected on admin APIs, no balance editing, audit entries, effective-dated bonus settings, linked-accounts report, CSV totals and formula injection.
+Fix failures, rerun, report pass or fail, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+
+Part 13. Security and testing
+Read .github/copilot-instructions.md and memory.txt.
+
+Review and harden the whole project.
+- Check authorization on every endpoint, injection, XSS, CSRF, rate limits, upload handling, webhook verification, secrets and personal data in logs. Run dependency audit.
+- End-to-end tests: register, buy, upgrade through all levels, bonuses, washed-out bonus, refund before and after content access, placement, withdrawal minimum.
+- Reconcile ledger totals against orders.
+List findings by severity, fix them and report what remains.
+
+TESTING (before you finish)
+Rerun all unit, integration and end-to-end tests and the dependency audit. Retest every security finding and confirm ledger reconciliation shows no difference. Never skip or weaken a test to make it pass.
+Report pass or fail and remaining risks, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
+
+___________________________________________
+
+
+
+Part 14. Deployment on Hostinger
+Read .github/copilot-instructions.md and memory.txt.
+
+Prepare deployment to Hostinger Business web hosting.
+- Separate Node.js apps for web and API, HTTPS, production environment variables.
+- MariaDB 12.3 production migration and one-time seed. Do not rely on the MariaDB event scheduler.
+- hPanel cron command for the job endpoint.
+- Database backup and restore steps, log access, health check, rollback plan.
+- Write DEPLOYMENT.md with a go-live checklist, including changing all seed passwords and switching Razorpay to live keys.
+Check current Hostinger documentation before assuming a feature. Do not deploy without my approval.
+
+TESTING (before you finish)
+On a staging site, after my approval, test HTTPS, health check, first request after idle, cron run, e-mail delivery, Razorpay test payment and webhook, content delivery, backup restore, rollback, seed password change and secret exposure.
+Report pass or fail and go-live readiness, and record the results in memory.txt.
+
+update this task build or changes in "memory.txt" file in the project folder
